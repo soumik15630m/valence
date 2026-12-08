@@ -18,6 +18,7 @@ from valence.conservation import (
     check_mapped_provenance,
     check_redox,
 )
+from valence.mechanism import check_mechanism
 from valence.reactivity import check_group_delta, check_selectivity
 from valence.ruleset import (
     MAX_FALSE_REFUTATION,
@@ -41,6 +42,7 @@ EXERCISE = {
     "L2.structure.isolable": lambda: check_isolable("C1=CC=C1", ("C=CC=C",)),
     "L2.transformation.group_delta": lambda: check_group_delta("CCOC(C)=O", ("CCO", "CC(=O)O")),
     "L2.selectivity.obligation": lambda: check_selectivity("CCOC(C)=O", ("CCO", "CC(=O)Cl")),
+    "L3.mechanism.elementary_path": lambda: check_mechanism("CCOc1ccccc1", ("Oc1ccccc1", "CCBr")),
     "L5.conformal.feasibility": lambda: check_conformal("CCO", ("CC",)),
 }
 

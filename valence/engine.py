@@ -7,6 +7,7 @@ from typing import Any
 
 from valence import conformal as _conformal  # noqa: F401  (registers L5 rules)
 from valence import conservation as _conservation  # noqa: F401  (registers L1 rules)
+from valence import mechanism as _mechanism  # noqa: F401  (registers L3 rules)
 from valence import reactivity as _reactivity  # noqa: F401  (registers L2 rules)
 from valence import structure as _structure  # noqa: F401  (registers L2 rules)
 from valence.ruleset import RULES, Rule, Ruleset
