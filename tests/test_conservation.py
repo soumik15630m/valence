@@ -116,10 +116,7 @@ def test_counting_cannot_refute_an_invented_carbon():
 
 
 def test_the_atom_map_rule_catches_what_counting_cannot():
-    mapped = (
-        "[cH:1]1[cH:2][cH:3][cH:4][cH:5][cH:6]1>>"
-        "[CH3:7][c:1]1[cH:2][cH:3][cH:4][cH:5][cH:6]1"
-    )
+    mapped = "[cH:1]1[cH:2][cH:3][cH:4][cH:5][cH:6]1>>[CH3:7][c:1]1[cH:2][cH:3][cH:4][cH:5][cH:6]1"
     result = assess_reaction("Cc1ccccc1", ("c1ccccc1",), mapped_reaction=mapped)
     assert result.outcome == "refuted"
     assert [v.rule for v in result.refutations] == ["L1.provenance.atom_map"]

@@ -11,10 +11,10 @@ assessment it produces.
 from valence import assess_reaction
 
 result = assess_reaction("Fc1ccccc1", ["c1ccccc1"])
-result.outcome                      # 'refuted'
-result.refutations[0].claim         # product contains F, no listed precursor supplies it
-result.refutations[0].scope         # what the refutation does and does not assert
-result.feasibility                  # 'unresolved'
+result.outcome  # 'refuted'
+result.refutations[0].claim  # product contains F, no listed precursor supplies it
+result.refutations[0].scope  # what the refutation does and does not assert
+result.feasibility  # 'unresolved'
 ```
 
 ## Why verdict kinds, not scores

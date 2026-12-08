@@ -13,7 +13,6 @@ from dataclasses import dataclass
 from typing import Any
 
 from rdkit import Chem, RDLogger
-from rdkit.Chem import rdMolDescriptors
 from rdkit.Chem.MolStandardize import rdMolStandardize
 
 from valence.verdict import digest
@@ -52,6 +51,25 @@ class Identity:
         return self.smiles
 
 
+def hill_formula(counts: Counter[Element], charge: int) -> str:
+    """Hill notation from a composition, so the formula needs no extra import."""
+    ordered: list[tuple[str, int]] = []
+    for symbol in ("C", "H"):
+        total = sum(n for (sym, _iso), n in counts.items() if sym == symbol)
+        if total:
+            ordered.append((symbol, total))
+    rest: dict[str, int] = {}
+    for (sym, _iso), n in counts.items():
+        if sym not in ("C", "H"):
+            rest[sym] = rest.get(sym, 0) + n
+    ordered.extend(sorted(rest.items()))
+    body = "".join(sym if n == 1 else f"{sym}{n}" for sym, n in ordered)
+    if charge:
+        sign = "+" if charge > 0 else "-"
+        body += sign if abs(charge) == 1 else f"{abs(charge)}{sign}"
+    return body
+
+
 def _mol(smiles: str) -> Chem.Mol:
     mol = Chem.MolFromSmiles(smiles)
     if mol is None:
@@ -70,10 +88,9 @@ def identity(smiles: str) -> Identity:
     for atom in stripped.GetAtoms():
         atom.SetAtomMapNum(0)
     canonical = Chem.MolToSmiles(stripped, isomericSmiles=True, canonical=True)
+    charge = Chem.GetFormalCharge(stripped)
     return Identity(
-        smiles=canonical,
-        formula=rdMolDescriptors.CalcMolFormula(stripped),
-        charge=Chem.GetFormalCharge(stripped),
+        smiles=canonical, formula=hill_formula(composition(canonical), charge), charge=charge
     )
 
 

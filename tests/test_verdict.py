@@ -21,8 +21,9 @@ def _verdict(kind, rule="R", **kwargs):
 
 
 def _coverage(n=1):
-    return Coverage(layers_run=("L1",), layers_applicable=("L1",), rules_evaluated=n,
-                    rules_applicable=n)
+    return Coverage(
+        layers_run=("L1",), layers_applicable=("L1",), rules_evaluated=n, rules_applicable=n
+    )
 
 
 def test_a_refutation_must_carry_its_derivation():
@@ -34,8 +35,9 @@ def test_a_conformal_verdict_requires_alpha_and_a_calibration_set():
     with pytest.raises(ValueError):
         Verdict(rule="R", layer="L5", kind="conformal", claim="c", scope=SCOPE, alpha=0.1)
     with pytest.raises(ValueError):
-        Verdict(rule="R", layer="L5", kind="conformal", claim="c", scope=SCOPE,
-                calibration_ref="abc")
+        Verdict(
+            rule="R", layer="L5", kind="conformal", claim="c", scope=SCOPE, calibration_ref="abc"
+        )
 
 
 def test_only_a_conformal_verdict_may_carry_alpha():
@@ -101,10 +103,12 @@ def test_learned_rejection_never_reaches_refuted():
 
 def test_learned_rejection_is_reversible_by_tightening_alpha():
     learned = _verdict("conformal", rule="L", alpha=0.2, calibration_ref="cal")
-    strict = adjudicate({}, (_verdict("consistency"), learned), _coverage(2), "v",
-                        conformal_alpha=0.1)
-    loose = adjudicate({}, (_verdict("consistency"), learned), _coverage(2), "v",
-                       conformal_alpha=0.5)
+    strict = adjudicate(
+        {}, (_verdict("consistency"), learned), _coverage(2), "v", conformal_alpha=0.1
+    )
+    loose = adjudicate(
+        {}, (_verdict("consistency"), learned), _coverage(2), "v", conformal_alpha=0.5
+    )
     assert strict.outcome == "consistent"
     assert loose.outcome == "unknown"
 
@@ -122,8 +126,9 @@ def test_scope_travels_with_every_verdict():
 
 
 def test_coverage_reports_the_examined_fraction():
-    coverage = Coverage(layers_run=("L1",), layers_applicable=("L1",), rules_evaluated=4,
-                        rules_applicable=1)
+    coverage = Coverage(
+        layers_run=("L1",), layers_applicable=("L1",), rules_evaluated=4, rules_applicable=1
+    )
     assert coverage.payload()["examined_fraction"] == 0.25
 
 

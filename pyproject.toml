@@ -31,3 +31,7 @@ select = ["E", "F", "I", "B", "UP"]
 python_version = "3.11"
 check_untyped_defs = true
 ignore_missing_imports = true
+# The installed rdkit-stubs are not valid for this mypy version: several .pyi
+# files fail to parse. We do not trust third-party stubs at our boundary.
+no_site_packages = true
+

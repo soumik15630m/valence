@@ -8,9 +8,9 @@ uses Bland's rule so that termination is guaranteed rather than typical.
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from fractions import Fraction
 from itertools import product as iter_product
-from typing import Sequence
 
 Matrix = Sequence[Sequence[Fraction]]
 Vector = Sequence[Fraction]
@@ -86,7 +86,8 @@ def phase_one_feasible(
                 continue
             factor = tableau[i][entering]
             if factor:
-                tableau[i] = [a - factor * b for a, b in zip(tableau[i], tableau[best])]
+                pivot_row = tableau[best]
+                tableau[i] = [a - factor * b for a, b in zip(tableau[i], pivot_row, strict=True)]
         basis[best] = entering
 
     if -tableau[rows][width] != 0:

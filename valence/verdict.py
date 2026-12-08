@@ -76,7 +76,9 @@ class Verdict:
             raise ValueError(f"Unknown verdict kind: {self.kind}")
         if self.kind == "conformal" and (self.alpha is None or self.calibration_ref is None):
             raise ValueError("A conformal verdict requires both an alpha and a calibration set")
-        if self.kind != "conformal" and (self.alpha is not None or self.calibration_ref is not None):
+        if self.kind != "conformal" and (
+            self.alpha is not None or self.calibration_ref is not None
+        ):
             raise ValueError("Only a conformal verdict may carry an alpha or calibration set")
         if self.kind == "refutation" and not self.derivation:
             raise ValueError("A refutation must carry its derivation")

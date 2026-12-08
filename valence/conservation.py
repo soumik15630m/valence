@@ -18,7 +18,8 @@ powerful falsifier in this layer.
 from __future__ import annotations
 
 from collections import Counter
-from typing import Any, Sequence
+from collections.abc import Sequence
+from typing import Any
 
 from rdkit import Chem
 
@@ -68,6 +69,7 @@ PROVENANCE_SCOPE = (
 )
 
 #: Pauling electronegativity, enough elements to cover organic chemistry.
+# fmt: off
 ELECTRONEGATIVITY: dict[str, float] = {
     "H": 2.20, "Li": 0.98, "Be": 1.57, "B": 2.04, "C": 2.55, "N": 3.04, "O": 3.44,
     "F": 3.98, "Na": 0.93, "Mg": 1.31, "Al": 1.61, "Si": 1.90, "P": 2.19, "S": 2.58,
@@ -78,6 +80,7 @@ ELECTRONEGATIVITY: dict[str, float] = {
     "Te": 2.10, "I": 2.66, "Cs": 0.79, "Ba": 0.89, "Pt": 2.28, "Au": 2.54, "Hg": 2.00,
     "Tl": 1.62, "Pb": 2.33, "Bi": 2.02,
 }
+# fmt: on
 
 
 def skeleton_elements(
@@ -115,8 +118,12 @@ def deficit(product: str, precursors: Sequence[str]) -> dict[str, Any]:
         "status": "unsourced" if missing else "sourced",
         "enforced_elements": sorted(enforced),
         "unsourced": [_label(key) for key in missing],
-        "required": {_label(k): v for k, v in sorted(required.items(), key=lambda kv: _label(kv[0]))},
-        "supplied": {_label(k): v for k, v in sorted(supplied.items(), key=lambda kv: _label(kv[0]))},
+        "required": {
+            _label(k): v for k, v in sorted(required.items(), key=lambda kv: _label(kv[0]))
+        },
+        "supplied": {
+            _label(k): v for k, v in sorted(supplied.items(), key=lambda kv: _label(kv[0]))
+        },
     }
 
 
@@ -230,7 +237,7 @@ def closure(product: str, precursors: Sequence[str]) -> dict[str, Any]:
         "status": "closed",
         "reason": "a_closed_integer_stoichiometry_exists",
         "enforced_elements": list(enforced),
-        "coefficients": dict(zip(labels, integral)),
+        "coefficients": dict(zip(labels, integral, strict=True)),
         "surplus_at_unit_coefficients": surplus,
     }
 
@@ -265,7 +272,8 @@ def check_closure(product: str, precursors: Sequence[str], **_: Any) -> list[Ver
             claim=(
                 "A closed stoichiometry exists over the enforced elements"
                 if closed
-                else "No closed stoichiometry exists; skeleton atoms leave in an unlisted by-product"
+                else "No closed stoichiometry exists; skeleton atoms leave in an "
+                "unlisted by-product"
             ),
             scope=CLOSURE_SCOPE,
             data=result,

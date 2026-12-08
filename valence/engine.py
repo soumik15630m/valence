@@ -2,16 +2,21 @@
 
 from __future__ import annotations
 
-from typing import Any, Sequence
+from collections.abc import Sequence
+from typing import Any
 
+from valence import conformal as _conformal  # noqa: F401  (registers L5 rules)
 from valence import conservation as _conservation  # noqa: F401  (registers L1 rules)
+from valence import reactivity as _reactivity  # noqa: F401  (registers L2 rules)
+from valence import structure as _structure  # noqa: F401  (registers L2 rules)
 from valence.ruleset import RULES, Rule, Ruleset
 from valence.species import CONVENTIONS, CONVENTIONS_DIGEST, species
 from valence.verdict import Assessment, Coverage, Verdict, adjudicate
 
 
-def _run(rule: Rule, product: str, precursors: Sequence[str], context: dict[str, Any]
-         ) -> tuple[Verdict, ...]:
+def _run(
+    rule: Rule, product: str, precursors: Sequence[str], context: dict[str, Any]
+) -> tuple[Verdict, ...]:
     try:
         return tuple(rule.check(product, precursors, **context))
     except Exception as exc:
@@ -45,9 +50,7 @@ def assess_reaction(
     """
     if not precursors:
         raise ValueError("At least one precursor is required")
-    selected = tuple(
-        r for r in ruleset.ordered() if layers is None or r.layer in set(layers)
-    )
+    selected = tuple(r for r in ruleset.ordered() if layers is None or r.layer in set(layers))
     payload: dict[str, Any] = {"mapped_reaction": mapped_reaction, **(context or {})}
 
     verdicts: list[Verdict] = []
@@ -86,9 +89,9 @@ def assess_route(
 ) -> tuple[Assessment, ...]:
     """Assess each step of a route independently.
 
-    Per-step assessment is not route assessment: a route whose every step is
-    individually consistent can still be refuted by cross-step rules. Those live
-    in L2 and are applied by `valence.reactivity.assess_route_compatibility`.
+    Per-step assessment is not route assessment. The cross-step observations
+    live in `valence.reactivity.assess_route_compatibility`, which this does not
+    call: a caller wanting both asks for both.
     """
     out: list[Assessment] = []
     for step in steps:
