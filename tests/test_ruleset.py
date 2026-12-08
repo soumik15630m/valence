@@ -31,6 +31,7 @@ from valence.ruleset import (
     required_clean_sample,
     rule,
 )
+from valence.skeleton import check_roles, check_skeleton
 from valence.structure import check_isolable
 
 #: Each registered rule paired with a call that makes it produce a verdict.
@@ -45,6 +46,10 @@ EXERCISE = {
     "L2.structure.isolable": lambda: check_isolable("C1=CC=C1", ("C=CC=C",)),
     "L2.transformation.group_delta": lambda: check_group_delta("CCOC(C)=O", ("CCO", "CC(=O)O")),
     "L2.selectivity.obligation": lambda: check_selectivity("CCOC(C)=O", ("CCO", "CC(=O)Cl")),
+    "L1.provenance.skeleton": lambda: check_skeleton("CC(=O)Nc1ccccc1", ("CC(=O)O", "Nc1ccccc1")),
+    "L2.role.contribution": lambda: check_roles(
+        "CC(=O)Nc1ccccc1", ("CC(=O)Cl", "Nc1ccccc1", "CCN(CC)CC")
+    ),
     "L3.mechanism.elementary_path": lambda: check_mechanism("CCOc1ccccc1", ("Oc1ccccc1", "CCBr")),
     "L5.conformal.feasibility": lambda: check_conformal("CCO", ("CC",)),
 }
