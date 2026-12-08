@@ -1,0 +1,104 @@
+"""Orchestration: run the ruleset over a claim and adjudicate the result."""
+
+from __future__ import annotations
+
+from typing import Any, Sequence
+
+from valence import conservation as _conservation  # noqa: F401  (registers L1 rules)
+from valence.ruleset import RULES, Rule, Ruleset
+from valence.species import CONVENTIONS, CONVENTIONS_DIGEST, species
+from valence.verdict import Assessment, Coverage, Verdict, adjudicate
+
+
+def _run(rule: Rule, product: str, precursors: Sequence[str], context: dict[str, Any]
+         ) -> tuple[Verdict, ...]:
+    try:
+        return tuple(rule.check(product, precursors, **context))
+    except Exception as exc:
+        # A rule that crashes produces an error, which can never become
+        # positive evidence and never silently disappears.
+        return (
+            Verdict(
+                rule=rule.id,
+                layer=rule.layer,
+                kind="error",
+                claim=f"{type(exc).__name__}: {exc}",
+                scope=rule.scope,
+            ),
+        )
+
+
+def assess_reaction(
+    product: str,
+    precursors: Sequence[str],
+    *,
+    mapped_reaction: str | None = None,
+    ruleset: Ruleset = RULES,
+    layers: Sequence[str] | None = None,
+    conformal_alpha: float | None = None,
+    context: dict[str, Any] | None = None,
+) -> Assessment:
+    """Assess one proposed transformation.
+
+    The outcome never means the reaction works. It reports which encoded
+    knowledge is inconsistent with the claim and what could not be decided.
+    """
+    if not precursors:
+        raise ValueError("At least one precursor is required")
+    selected = tuple(
+        r for r in ruleset.ordered() if layers is None or r.layer in set(layers)
+    )
+    payload: dict[str, Any] = {"mapped_reaction": mapped_reaction, **(context or {})}
+
+    verdicts: list[Verdict] = []
+    for rule in selected:
+        verdicts.extend(_run(rule, product, precursors, payload))
+
+    decided = [v for v in verdicts if v.kind != "unknown"]
+    coverage = Coverage(
+        layers_run=tuple(sorted({r.layer for r in selected})),
+        layers_applicable=tuple(sorted({v.layer for v in decided})),
+        rules_evaluated=len(selected),
+        rules_applicable=len({v.rule for v in decided}),
+    )
+    subject = {
+        "product": species(product).payload(),
+        "precursors": [species(p).payload() for p in precursors],
+        "mapped_reaction_supplied": mapped_reaction is not None,
+        "perception": CONVENTIONS["version"],
+        "perception_digest": CONVENTIONS_DIGEST,
+    }
+    return adjudicate(
+        subject,
+        tuple(verdicts),
+        coverage,
+        ruleset.version,
+        provider_versions={"perception": CONVENTIONS["version"]},
+        conformal_alpha=conformal_alpha,
+    )
+
+
+def assess_route(
+    steps: Sequence[dict[str, Any]],
+    *,
+    ruleset: Ruleset = RULES,
+    conformal_alpha: float | None = None,
+) -> tuple[Assessment, ...]:
+    """Assess each step of a route independently.
+
+    Per-step assessment is not route assessment: a route whose every step is
+    individually consistent can still be refuted by cross-step rules. Those live
+    in L2 and are applied by `valence.reactivity.assess_route_compatibility`.
+    """
+    out: list[Assessment] = []
+    for step in steps:
+        out.append(
+            assess_reaction(
+                step["product"],
+                step["precursors"],
+                mapped_reaction=step.get("mapped_reaction"),
+                ruleset=ruleset,
+                conformal_alpha=conformal_alpha,
+            )
+        )
+    return tuple(out)

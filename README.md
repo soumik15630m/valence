@@ -1,0 +1,55 @@
+# Valence
+
+A chemistry reasoning engine. It reports which encoded chemical knowledge is
+*inconsistent* with a proposed reaction or route, and what it could not decide.
+
+It never reports that a reaction works. That requires an experiment, which this
+engine does not perform. `chemical_feasibility` is `unresolved` in every
+assessment it produces.
+
+```python
+from valence import assess_reaction
+
+result = assess_reaction("Fc1ccccc1", ["c1ccccc1"])
+result.outcome                      # 'refuted'
+result.refutations[0].claim         # product contains F, no listed precursor supplies it
+result.refutations[0].scope         # what the refutation does and does not assert
+result.feasibility                  # 'unresolved'
+```
+
+## Why verdict kinds, not scores
+
+Averaging heterogeneous evidence into one plausibility number destroys the
+difference between a proof and a guess. Verdicts are typed instead, and the
+types are never mixed:
+
+| Kind | Force |
+| --- | --- |
+| `refutation` | Inconsistent with a cited rule under a stated scope |
+| `consistency` | Not inconsistent. Never a proof |
+| `estimate` | A computed number with declared error |
+| `conformal` | A coverage claim about a procedure at a stated alpha |
+| `unknown` | No rule applies. Terminal and first class |
+
+A refutation is never outvoted by accumulated consistency. Learned judgement
+never reaches `refuted` on its own, acts only at a caller-supplied alpha, and is
+always reported separately so that what it removed stays visible.
+
+## Scope is part of every finding
+
+A refutation reading "the listed precursors cannot supply fluorine" is not a
+claim of chemical impossibility: an omitted reagent could supply it. That
+limitation is printed with the verdict, not buried in documentation.
+
+## Status
+
+Implemented and tested: L0 perception and species, L1 conservation, the verdict
+algebra, the rule registry and its promotion gate.
+
+Every refuting rule is `advisory` until it has been measured on a named
+reference set and shown not to raise the false-refutation rate. None has been
+measured yet, so none is mandatory.
+
+## License
+
+Apache-2.0.
