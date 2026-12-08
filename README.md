@@ -47,8 +47,14 @@ Implemented and tested: L0 perception and species, L1 conservation, the verdict
 algebra, the rule registry and its promotion gate.
 
 Every refuting rule is `advisory` until it has been measured on a named
-reference set and shown not to raise the false-refutation rate. None has been
-measured yet, so none is mandatory.
+reference set and shown not to raise the false-refutation rate. The gate reads a
+one-sided upper confidence bound rather than the observed rate, so a clean run
+on a small sample is not mistaken for a guarantee.
+
+Measured on 406 expert-plausible proposals, the two rules that reach a consumer
+caused 0 false refutations. That bounds their rate at 0.0074 with 95%
+confidence, which does not clear the 0.004 ceiling: 748 clean samples are
+needed. Nothing is mandatory.
 
 ## License
 

@@ -8,10 +8,17 @@ Two project rules are enforced here rather than left to discipline:
    not to raise the false-refutation rate. Only then may it be `mandatory`.
    False refutation is the failure mode that destroys trust in every other
    verdict, so promotion is deliberately a separate, recorded act.
+
+The gate reads a one-sided upper confidence bound, not the observed rate. Zero
+false refutations in a few hundred samples is not evidence of a rate below
+0.004: it takes 748 clean samples before 95% confidence reaches that ceiling.
+Promoting on a point estimate of zero is the mistake this module exists to make
+impossible.
 """
 
 from __future__ import annotations
 
+import math
 from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass
 from typing import Any, Literal
@@ -20,7 +27,7 @@ from valence.verdict import Verdict, digest
 
 #: Bumping the major version is a breaking change for consumers: adding a
 #: refutation rule can turn a previously consistent claim into a refuted one.
-RULESET_VERSION = "valence-ruleset-0.1.0"
+RULESET_VERSION = "valence-ruleset-0.2.0"
 
 Promotion = Literal["advisory", "mandatory"]
 
@@ -39,9 +46,13 @@ class Rule:
     emits: tuple[str, ...]
     check: Callable[..., Sequence[Verdict]]
     promotion: Promotion = "advisory"
-    #: Measured false-refutation rate on `reference_set`, if measured at all.
+    #: Upper confidence bound on the false-refutation rate, not the observed
+    #: rate: the bound is what the promotion gate reads.
     error_rate: float | None = None
     reference_set: str | None = None
+    false_refutations: int | None = None
+    sample: int | None = None
+    confidence: float | None = None
 
     def __post_init__(self) -> None:
         if self.layer not in LAYERS:
@@ -56,6 +67,11 @@ class Rule:
                     f"Rule {self.id} refutes and is mandatory, so it needs a measured "
                     "false-refutation rate on a named reference set"
                 )
+            if self.sample is None or self.false_refutations is None:
+                raise ValueError(
+                    f"Rule {self.id} is mandatory without the counts its bound came "
+                    "from; a rate with no sample size cannot be checked"
+                )
 
     def payload(self) -> dict[str, Any]:
         return {
@@ -68,6 +84,9 @@ class Rule:
             "promotion": self.promotion,
             "error_rate": self.error_rate,
             "reference_set": self.reference_set,
+            "false_refutations": self.false_refutations,
+            "sample": self.sample,
+            "confidence": self.confidence,
         }
 
 
@@ -110,19 +129,32 @@ class Ruleset:
         }
         return {**body, "ruleset_digest": digest(body)}
 
-    def promote(self, rule_id: str, *, error_rate: float, reference_set: str) -> Rule:
+    def promote(
+        self,
+        rule_id: str,
+        *,
+        false_refutations: int,
+        sample: int,
+        reference_set: str,
+        confidence: float = 0.95,
+    ) -> Rule:
         """Record a measurement and promote a rule to mandatory.
 
-        Promotion is refused above `MAX_FALSE_REFUTATION`, which is set from
+        The gate reads the upper confidence bound, so it is the sample size and
+        not the observed rate that decides. `MAX_FALSE_REFUTATION` comes from
         ChemLab's measured contradiction cost on expert-plausible proposals
-        (2/500). A rule that refutes more good chemistry than that is not an
+        (2/500): a rule that refutes more good chemistry than that is not an
         improvement however many bad proposals it also catches.
         """
         rule = self._rules[rule_id]
-        if "refutation" in rule.emits and error_rate > MAX_FALSE_REFUTATION:
+        bound = false_refutation_bound(false_refutations, sample, confidence=confidence)
+        if "refutation" in rule.emits and bound > MAX_FALSE_REFUTATION:
             raise ValueError(
-                f"Rule {rule_id} false-refutation rate {error_rate} exceeds the "
-                f"{MAX_FALSE_REFUTATION} ceiling; it stays advisory"
+                f"Rule {rule_id} false-refutation bound {bound:.5f} from "
+                f"{false_refutations}/{sample} at {confidence} confidence exceeds the "
+                f"{MAX_FALSE_REFUTATION} ceiling; it stays advisory. "
+                f"{required_clean_sample(MAX_FALSE_REFUTATION, confidence)} clean "
+                "samples are needed to clear it with no false refutation"
             )
         promoted = Rule(
             id=rule.id,
@@ -133,8 +165,11 @@ class Ruleset:
             emits=rule.emits,
             check=rule.check,
             promotion="mandatory",
-            error_rate=error_rate,
+            error_rate=bound,
             reference_set=reference_set,
+            false_refutations=false_refutations,
+            sample=sample,
+            confidence=confidence,
         )
         self._rules[rule_id] = promoted
         return promoted
@@ -144,6 +179,61 @@ class Ruleset:
 #: ChemLab's single existing falsifier costs 2/500 on expert-plausible
 #: proposals; a new one may not be worse.
 MAX_FALSE_REFUTATION = 0.004
+
+
+def _binomial_cdf(k: int, n: int, p: float) -> float:
+    """P(X <= k) for X ~ Binomial(n, p), by recurrence to avoid huge factorials."""
+    if p <= 0.0:
+        return 1.0
+    if p >= 1.0:
+        return 0.0 if k < n else 1.0
+    term = (1.0 - p) ** n
+    total = term
+    odds = p / (1.0 - p)
+    for i in range(k):
+        term *= (n - i) / (i + 1) * odds
+        total += term
+    return min(total, 1.0)
+
+
+def false_refutation_bound(
+    false_refutations: int, sample: int, *, confidence: float = 0.95
+) -> float:
+    """One-sided Clopper-Pearson upper bound on the false-refutation rate.
+
+    Exact rather than normal-approximate, because the counts that matter here
+    are small and an approximation is optimistic exactly where it should not be.
+    """
+    if sample <= 0:
+        raise ValueError("A bound needs at least one sample")
+    if not 0 <= false_refutations <= sample:
+        raise ValueError("False refutations must lie between zero and the sample size")
+    if not 0.5 <= confidence < 1.0:
+        raise ValueError("Confidence must be at least 0.5 and below 1")
+    alpha = 1.0 - confidence
+    if false_refutations == sample:
+        return 1.0
+    if false_refutations == 0:
+        return 1.0 - alpha ** (1.0 / sample)
+    low, high = false_refutations / sample, 1.0
+    # Deterministic bisection on a monotone CDF; 200 halvings exhaust float
+    # precision, so the result does not depend on the starting interval width.
+    for _ in range(200):
+        mid = (low + high) / 2.0
+        if _binomial_cdf(false_refutations, sample, mid) > alpha:
+            low = mid
+        else:
+            high = mid
+    return high
+
+
+def required_clean_sample(ceiling: float, confidence: float = 0.95) -> int:
+    """Smallest clean sample whose upper bound clears `ceiling`."""
+    if not 0.0 < ceiling < 1.0:
+        raise ValueError("The ceiling must lie strictly between zero and one")
+    if not 0.5 <= confidence < 1.0:
+        raise ValueError("Confidence must be at least 0.5 and below 1")
+    return math.ceil(math.log(1.0 - confidence) / math.log(1.0 - ceiling))
 
 
 @dataclass

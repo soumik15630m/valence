@@ -25,7 +25,10 @@ from valence.ruleset import (
     RULES,
     Rule,
     Ruleset,
+    _binomial_cdf,
     audit,
+    false_refutation_bound,
+    required_clean_sample,
     rule,
 )
 from valence.structure import check_isolable
@@ -114,25 +117,93 @@ def test_a_rule_names_a_known_layer():
 def test_a_mandatory_refuting_rule_needs_a_measurement():
     with pytest.raises(ValueError):
         _spare(promotion="mandatory")
-    assert _spare(promotion="mandatory", error_rate=0.001, reference_set="ref")
+    with pytest.raises(ValueError):
+        # A rate with no sample size behind it cannot be checked.
+        _spare(promotion="mandatory", error_rate=0.001, reference_set="ref")
+    assert _spare(
+        promotion="mandatory",
+        error_rate=0.001,
+        reference_set="ref",
+        false_refutations=0,
+        sample=1000,
+    )
 
 
 def test_promotion_refuses_a_rule_above_the_false_refutation_ceiling():
     shelf = Ruleset("test")
     shelf.register(_spare())
     with pytest.raises(ValueError) as caught:
-        shelf.promote("X.test.rule", error_rate=MAX_FALSE_REFUTATION * 2, reference_set="ref")
+        shelf.promote("X.test.rule", false_refutations=5, sample=1000, reference_set="ref")
     assert "stays advisory" in str(caught.value)
     assert shelf.rule("X.test.rule").promotion == "advisory"
 
 
-def test_promotion_records_the_measurement():
+def test_promotion_reads_the_bound_not_the_observed_rate():
+    """Zero observed failures in 406 samples is not a rate below the ceiling."""
     shelf = Ruleset("test")
     shelf.register(_spare())
-    promoted = shelf.promote("X.test.rule", error_rate=0.001, reference_set="ref")
+    with pytest.raises(ValueError) as caught:
+        shelf.promote("X.test.rule", false_refutations=0, sample=406, reference_set="ref")
+    assert "748 clean samples are needed" in str(caught.value)
+    assert shelf.rule("X.test.rule").promotion == "advisory"
+
+
+def test_promotion_records_the_bound_and_the_counts_it_came_from():
+    shelf = Ruleset("test")
+    shelf.register(_spare())
+    promoted = shelf.promote("X.test.rule", false_refutations=0, sample=1000, reference_set="ref")
     assert promoted.promotion == "mandatory"
-    assert promoted.error_rate == 0.001
+    assert promoted.error_rate == pytest.approx(0.00299, abs=1e-5)
+    assert (promoted.false_refutations, promoted.sample, promoted.confidence) == (0, 1000, 0.95)
     assert shelf.rule("X.test.rule").reference_set == "ref"
+    assert promoted.payload()["sample"] == 1000
+
+
+def test_the_exact_bound_is_above_the_observed_rate_and_monotone():
+    assert false_refutation_bound(0, 406) == pytest.approx(0.00735, abs=1e-5)
+    assert false_refutation_bound(2, 500) == pytest.approx(0.01254, abs=1e-5)
+    # More samples with the same count can only tighten the bound.
+    for count in (0, 1, 5):
+        tighter = [false_refutation_bound(count, n) for n in (200, 400, 800, 1600)]
+        assert tighter == sorted(tighter, reverse=True)
+        assert all(b >= count / n for b, n in zip(tighter, (200, 400, 800, 1600), strict=True))
+
+
+def test_the_bound_agrees_with_the_closed_form_where_one_exists():
+    # k = 0 has the exact closed form 1 - alpha ** (1 / n); the bisection branch
+    # must agree with it at k = 1 in the limit of the same CDF.
+    for n in (10, 97, 406):
+        assert false_refutation_bound(0, n) == pytest.approx(1.0 - 0.05 ** (1.0 / n), abs=1e-12)
+        assert _binomial_cdf(1, n, false_refutation_bound(1, n)) == pytest.approx(0.05, abs=1e-6)
+
+
+def test_the_required_clean_sample_is_the_smallest_that_clears_the_ceiling():
+    needed = required_clean_sample(MAX_FALSE_REFUTATION)
+    assert needed == 748
+    assert false_refutation_bound(0, needed) <= MAX_FALSE_REFUTATION
+    assert false_refutation_bound(0, needed - 1) > MAX_FALSE_REFUTATION
+
+
+@pytest.mark.parametrize(
+    "args",
+    [(0, 0), (-1, 10), (11, 10)],
+)
+def test_an_impossible_count_is_refused(args):
+    with pytest.raises(ValueError):
+        false_refutation_bound(*args)
+
+
+def test_an_unusable_confidence_is_refused():
+    with pytest.raises(ValueError):
+        false_refutation_bound(0, 10, confidence=1.0)
+    with pytest.raises(ValueError):
+        false_refutation_bound(0, 10, confidence=0.4)
+    with pytest.raises(ValueError):
+        required_clean_sample(0.0)
+
+
+def test_a_wholly_failing_sample_bounds_at_one():
+    assert false_refutation_bound(10, 10) == 1.0
 
 
 def test_duplicate_registration_is_refused():

@@ -190,11 +190,34 @@ check, so nothing ships here.
 
 **Reagent and condition reasoning.** No conditions are supplied to the engine.
 
-**Mandatory rules.** Every refuting rule is `advisory`. Promotion requires a
-measured false-refutation rate on a named reference set, below
+**Mandatory rules.** Every refuting rule is `advisory`, and after a measurement
+on real data it still is.
+
+Promotion needs a false-refutation rate on a named reference set below
 `MAX_FALSE_REFUTATION` (0.004, from ChemLab's measured 2/500 contradiction cost
-on expert-plausible proposals). Nothing has been measured yet, so nothing is
-mandatory.
+on expert-plausible proposals). The gate reads a **one-sided Clopper-Pearson
+upper bound**, not the observed rate, because those are not the same claim: zero
+false refutations in a few hundred samples is perfectly consistent with a rate
+well above the ceiling.
+
+Measured on the development partition of ChemLab's 1,000-row expert benchmark
+(406 expert-plausible proposals, identity-pinned, final-reference rows
+excluded):
+
+| Rule | False refutations | 95% upper bound | Verdict |
+| --- | ---: | ---: | --- |
+| `L1.balance.deficit` | 0 / 406 | 0.0074 | stays advisory |
+| `L2.structure.isolable` | 0 / 406 | 0.0074 | stays advisory |
+
+Neither clears 0.004, and no amount of further rule work changes that: it takes
+`required_clean_sample(0.004)` = **748** consecutive clean plausible samples
+before 95% confidence reaches the ceiling. 406 is not enough, and the 94
+plausible rows in the frozen final-reference partition would not close the gap
+even if spending them were allowed. Promotion waits for a larger labelled
+reference set.
+
+This is the whole point of putting the gate in code: on the observed rate alone
+both rules would have been promoted on an estimate of zero.
 
 ## Boundary and provenance
 
@@ -223,5 +246,10 @@ chemistry that cannot happen, and it stays silent on chemistry that does. The
 Suzuki, Buchwald, Boc deprotection, hydrogenolysis, reductions - and real
 strained-but-isolable species.
 
-Still to do: measure every rule's likelihood ratio on a labelled reference set,
-then promote what earns it.
+Measured so far, on the development partition only: the two refuting rules that
+reach ChemLab fire on 19/408 and 2/408 expert-implausible proposals and on 0/406
+expert-plausible ones. They raise the engine's contradiction coverage from
+62/408 to 64/408 at no measured cost in false refutation.
+
+Still to do: a reference set large enough to promote anything, and a likelihood
+ratio for the rules that do not yet reach ChemLab.
