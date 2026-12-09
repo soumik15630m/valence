@@ -31,14 +31,15 @@ RULESET_VERSION = "valence-ruleset-0.4.0"
 
 Promotion = Literal["advisory", "mandatory"]
 
-#: What a rule reasons about. A species rule needs one molecule and nothing
-#: else; a reaction rule needs the transformation. The distinction is declared
-#: rather than inferred: handed a lone molecule, the L1 balance rules raise on
-#: the empty precursor list, which the engine records as `error`, so every
-#: molecule submitted would come back an error with no finding in it.
-Subject = Literal["reaction", "species"]
+#: What a rule reasons about. A species rule needs one molecule, a mixture
+#: rule a set of them with no product claimed, a reaction rule the whole
+#: transformation. Each has its own call convention, and which one a rule wants
+#: is declared rather than inferred: handed a lone molecule, the L1 balance
+#: rules raise on the empty precursor list, which the engine records as `error`,
+#: so every molecule submitted would come back an error with no finding in it.
+Subject = Literal["reaction", "species", "mixture"]
 
-SUBJECTS: tuple[str, ...] = ("reaction", "species")
+SUBJECTS: tuple[str, ...] = ("reaction", "species", "mixture")
 
 LAYERS: tuple[str, ...] = ("L0", "L1", "L2", "L3", "L4", "L5")
 

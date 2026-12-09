@@ -14,7 +14,7 @@ import pytest
 
 from valence import assess_molecule, assess_reaction
 from valence.l0_perception.species import ChemistryError
-from valence.ruleset import RULES, Rule, Ruleset
+from valence.ruleset import RULES, SUBJECTS, Rule, Ruleset
 from valence.verdict import Verdict
 
 # Ordinary, unambiguously real compounds. Nothing encoded may refute these.
@@ -195,7 +195,8 @@ def test_the_manifest_declares_every_rules_subject():
     subjects = {entry["id"]: entry["subject"] for entry in manifest["rules"]}
     assert subjects["L2.structure.isolable"] == "species"
     assert subjects["L1.balance.deficit"] == "reaction"
-    assert set(subjects.values()) <= {"reaction", "species"}
+    assert subjects["L3.mixture.reactive_pair"] == "mixture"
+    assert set(subjects.values()) <= set(SUBJECTS)
 
 
 def test_an_unknown_subject_is_refused_at_declaration():

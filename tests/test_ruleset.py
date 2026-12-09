@@ -20,6 +20,7 @@ from valence.l1_conservation.balance import (
 from valence.l1_conservation.skeleton import check_roles, check_skeleton
 from valence.l2_reactivity.structure import check_isolable
 from valence.l2_reactivity.transformation import check_group_delta, check_selectivity
+from valence.l3_mechanism.mixture import check_mixture
 from valence.l3_mechanism.search import check_mechanism
 from valence.l5_learned.conformal import check_conformal
 from valence.ruleset import (
@@ -51,6 +52,7 @@ EXERCISE = {
         "CC(=O)Nc1ccccc1", ("CC(=O)Cl", "Nc1ccccc1", "CCN(CC)CC")
     ),
     "L3.mechanism.elementary_path": lambda: check_mechanism("CCOc1ccccc1", ("Oc1ccccc1", "CCBr")),
+    "L3.mixture.reactive_pair": lambda: check_mixture(["CO", "CCBr"]),
     "L5.conformal.feasibility": lambda: check_conformal("CCO", ("CC",)),
 }
 

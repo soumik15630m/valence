@@ -30,6 +30,20 @@ Only rules that reason about a species run there. `refuted` means an encoded
 rule contradicts the species under that rule's scope; anything else means the
 encoded rules found nothing, which is not the same as the compound being fine.
 
+And species can be put together, with no transformation claimed:
+
+```python
+from valence import assess_mixture
+
+a = assess_mixture(["CO", "CCBr"])
+[v.data["step"] for v in a.verdicts if v.data.get("step")]  # ['sn2_at_sp3_carbon']
+```
+
+A pairing is an open question, never a finding. No conditions are supplied and
+no barrier is computed, so it says the components are not independent under the
+encoded step library, not that the mixture reacts. Refutation in a mixture comes
+from a component that cannot exist, never from the pairing rule.
+
 ## Why verdict kinds, not scores
 
 Averaging heterogeneous evidence into one plausibility number destroys the

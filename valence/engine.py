@@ -10,6 +10,7 @@ from valence.l1_conservation import balance as _balance  # noqa: F401  (register
 from valence.l1_conservation import skeleton as _skeleton  # noqa: F401  (registers L1/L2)
 from valence.l2_reactivity import structure as _structure  # noqa: F401  (registers L2 rules)
 from valence.l2_reactivity import transformation as _transformation  # noqa: F401  (L2 rules)
+from valence.l3_mechanism import mixture as _mixture  # noqa: F401  (registers L3 rules)
 from valence.l3_mechanism import search as _search  # noqa: F401  (registers L3 rules)
 from valence.l5_learned import conformal as _conformal  # noqa: F401  (registers L5 rules)
 from valence.ruleset import RULES, Rule, Ruleset
@@ -122,6 +123,78 @@ def assess_molecule(
     subject = {
         "species": species(smiles).payload(),
         "claim": "the species exists as an isolable compound",
+        "perception": CONVENTIONS["version"],
+        "perception_digest": CONVENTIONS_DIGEST,
+    }
+    return adjudicate(
+        subject,
+        tuple(verdicts),
+        coverage,
+        ruleset.version,
+        provider_versions={"perception": CONVENTIONS["version"]},
+    )
+
+
+def _run_mixture(
+    rule: Rule, components: Sequence[str], context: dict[str, Any]
+) -> tuple[Verdict, ...]:
+    try:
+        return tuple(rule.check(components, **context))
+    except Exception as exc:
+        return (
+            Verdict(
+                rule=rule.id,
+                layer=rule.layer,
+                kind="error",
+                claim=f"{type(exc).__name__}: {exc}",
+                scope=rule.scope,
+            ),
+        )
+
+
+def assess_mixture(
+    components: Sequence[str],
+    *,
+    ruleset: Ruleset = RULES,
+    context: dict[str, Any] | None = None,
+) -> Assessment:
+    """Assess species put together, with no transformation claimed.
+
+    Two kinds of rule run. Every species rule runs against each component,
+    because a thing that cannot exist cannot be a component of a mixture
+    either, and that is where a refutation can come from. Mixture rules then
+    run against the set.
+
+    No conditions are supplied, so `outcome` is not a verdict on whether the
+    mixture is stable. A mixture rule can raise an open question about a pair
+    of components; it cannot settle one.
+    """
+    if len(components) < 2:
+        raise ValueError("A mixture needs at least two components; use assess_molecule for one")
+
+    species_rules = ruleset.by_subject("species")
+    mixture_rules = ruleset.by_subject("mixture")
+    payload: dict[str, Any] = dict(context or {})
+
+    verdicts: list[Verdict] = []
+    for rule in species_rules:
+        for component in components:
+            verdicts.extend(_run(rule, component, (), payload))
+    for rule in mixture_rules:
+        verdicts.extend(_run_mixture(rule, components, payload))
+
+    selected = species_rules + mixture_rules
+    decided = [v for v in verdicts if v.kind != "unknown"]
+    coverage = Coverage(
+        layers_run=tuple(sorted({r.layer for r in selected})),
+        layers_applicable=tuple(sorted({v.layer for v in decided})),
+        rules_evaluated=len(selected),
+        rules_applicable=len({v.rule for v in decided}),
+    )
+    subject = {
+        "components": [species(c).payload() for c in components],
+        "claim": "the components coexist as a mixture",
+        "conditions_supplied": False,
         "perception": CONVENTIONS["version"],
         "perception_digest": CONVENTIONS_DIGEST,
     }

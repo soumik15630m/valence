@@ -39,7 +39,7 @@ exception to it.
 Both are wanted. `assess_reaction` keeps its meaning - precursors and a claimed
 product - and mixture assessment gets its own entry point rather than being
 folded into it. Conditions are still not supplied to the engine, so a mixture
-finding is scoped to what is decidable without them. Not implemented.
+finding is scoped to what is decidable without them. Implemented; see "Mixtures".
 
 **3. ChemLab proposes, Valence validates, a separate system judges.** Valence
 is not in ChemLab's search loop. It does not prune candidates and it does not
@@ -182,6 +182,38 @@ is what prevents that, and a seeded-defect run confirms the tests catch it.
 printed scope. Anything else means the encoded rules found nothing, which is
 not evidence that the compound is fine: the encoded set is three strain and
 antiaromaticity findings.
+
+## Mixtures
+
+`assess_mixture` asks whether listed species are independent of each other.
+That is a different question from `assess_reaction`, which is given a claimed
+product, so it gets its own entry point and its own rule subject rather than
+being folded in. A single component is refused and pointed at
+`assess_molecule`.
+
+Two kinds of rule run. Species rules run against each component, because
+something that cannot exist as an isolable compound cannot be a component of a
+mixture either, and that is the only path by which a mixture is refuted.
+Mixture rules then run against the set.
+
+What a mixture rule may conclude is narrow and one-directional on purpose.
+`L3.mixture.reactive_pair` reuses the elementary step library rather than
+introducing a reagent-versus-group table, which L2 already rejected as
+unsound. If an encoded bimolecular step couples two components - with proton
+transfer at a heteroatom treated as free, exactly as the mechanism search
+treats it, because the encoded steps are written with an anionic nucleophile -
+the pair and the step are named.
+
+The verdict is `unknown`. Concentration, solvent, temperature and time are not
+supplied, and no barrier is computed because L4 is absent, so a pairing is an
+open question about the mixture and not a finding that it reacts. The rule's
+`emits` excludes `refutation` and a test asserts it, on the same basis as the
+mechanism search: a library that is incomplete by construction must not be
+allowed to speak in the language of impossibility.
+
+Two limits are printed in the scope rather than left implicit. The absence of
+a pairing is not a finding that a mixture is inert, and only pairs of distinct
+components are examined, so one component reacting with itself is out of scope.
 
 ## L2: structural plausibility, and named open questions
 

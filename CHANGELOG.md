@@ -14,6 +14,12 @@ breaking change for anyone who stored a verdict.
   one species existing as an isolable compound. It is not `assess_reaction`
   with an empty precursor list: every rule now declares a `subject`, and only
   species rules run.
+- `assess_mixture`, which asks whether listed species are independent of each
+  other, with no transformation claimed and no conditions supplied. Species
+  rules run against each component and mixture rules against the set.
+- The `mixture` rule subject, and `L3.mixture.reactive_pair`, which names pairs
+  coupled by an encoded elementary step. It emits `unknown` and never
+  `refutation`: no barrier is computed, so a pairing is an open question.
 - `Ruleset.by_subject`, and `subject` in the rule manifest.
 - `py.typed`, so the annotations reach consumers.
 - An architecture test enforcing that a layer imports only from layers below

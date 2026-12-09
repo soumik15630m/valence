@@ -51,6 +51,7 @@ PUBLIC_API = {
     "Assessment",
     "Calibration",
     "Verdict",
+    "assess_mixture",
     "assess_molecule",
     "assess_reaction",
     "assess_route",
