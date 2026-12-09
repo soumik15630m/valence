@@ -56,6 +56,7 @@ PUBLIC_API = {
     "assess_reaction",
     "assess_route",
     "assess_route_compatibility",
+    "describe_molecule",
 }
 
 

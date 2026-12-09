@@ -26,6 +26,16 @@ breaking change for anyone who stored a verdict.
   reaches more chemistry, and `L3.mixture.reactive_pair` can couple a diene to
   a dienophile. No refuting rule was added, so no claim becomes refuted that
   was not already.
+- `describe_molecule`, which answers "what are this molecule's properties"
+  without answering a question it cannot: every descriptor declares whether it
+  is `exact` (fixed by the structure), `convention` (exact once a counting rule
+  is chosen, and the rule is a choice) or `proxy` (exactly computed, standing in
+  for a measurable it is not, which it names). It returns a report rather than
+  an `Assessment` and emits no verdict, so no rule was added and the ruleset
+  digest does not move. Nothing in it is a measured property, a stability or a
+  feasibility claim. The toolkit version is part of the result, because two
+  toolkits can disagree about the same named descriptor - this one's
+  topological polar surface area omits sulfur and phosphorus by default.
 - `Ruleset.by_subject`, and `subject` in the rule manifest.
 - `py.typed`, so the annotations reach consumers.
 - An architecture test enforcing that a layer imports only from layers below

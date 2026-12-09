@@ -183,6 +183,52 @@ printed scope. Anything else means the encoded rules found nothing, which is
 not evidence that the compound is fine: the encoded set is three strain and
 antiaromaticity findings.
 
+## Describing a molecule, which is not assessing one
+
+"Give it a molecule and it tells you the properties" is a stated goal, and the
+honest version of it is narrower than it sounds. `describe_molecule` returns a
+descriptor report, not an `Assessment`, and emits no verdict. A descriptor
+cannot be inconsistent with anything, so it has no business in the verdict
+algebra; returning a formula and a refutation in one envelope is an invitation
+to average them.
+
+What makes the report worth having is not the numbers - any toolkit produces
+those - but that each one declares which of three kinds of number it is. The
+three get conflated constantly, and every conflation turns a computation into a
+claim nobody made.
+
+| Kind | What it is | Example |
+| --- | --- | --- |
+| `exact` | Fixed by the structure alone. Two correct implementations agree | molecular formula, monoisotopic mass, fragment count |
+| `convention` | Exact once a counting rule is fixed, and the rule is a choice | rotatable bonds, hydrogen-bond donors, ring count |
+| `proxy` | Exactly computed, standing in for a measurable it is not | Crippen logP, topological polar surface area |
+
+A `proxy` must name what it stands in for; the dataclass refuses to be
+constructed otherwise. That constraint is the whole point. Crippen logP for
+caffeine is -1.03 and caffeine's measured octanol-water logP is near zero, so a
+report that called the field `logp` would be stating something false in its
+column heading alone. How far a proxy sits from its measurable for any
+particular molecule is not established here, and no error bar is invented to
+suggest otherwise: that would be a fabricated confidence, which this project
+does not ship anywhere else either.
+
+The toolkit version is part of the result. A `convention` descriptor is only
+reproducible against the toolkit whose convention it used, and the deviations
+are real rather than hypothetical: this RDKit's topological polar surface area
+omits sulfur and phosphorus by default, a documented departure from Ertl's
+paper, so it reports 61.82 for caffeine where tools that include them report
+58.44. Neither is wrong. Only an unlabelled one would be.
+
+Separate stereocentre counts, rather than one total, because an unassigned
+centre is missing information and not absent stereochemistry - the same
+distinction identity-v1 turns on. Fragments are counted and never stripped, for
+the same reason.
+
+Deliberately absent: anything requiring a conformer, a force field or a
+barrier, and anything fitted whose error is not established on a named set.
+Stability is the obvious gap and it is an L4 question; see what is deliberately
+absent, below.
+
 ## Mixtures
 
 `assess_mixture` asks whether listed species are independent of each other.

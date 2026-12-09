@@ -5,6 +5,7 @@ from __future__ import annotations
 from collections.abc import Sequence
 from typing import Any
 
+from valence.l0_perception.descriptors import descriptor_report
 from valence.l0_perception.species import CONVENTIONS, CONVENTIONS_DIGEST, species
 from valence.l1_conservation import balance as _balance  # noqa: F401  (registers L1 rules)
 from valence.l1_conservation import skeleton as _skeleton  # noqa: F401  (registers L1/L2)
@@ -133,6 +134,22 @@ def assess_molecule(
         ruleset.version,
         provider_versions={"perception": CONVENTIONS["version"]},
     )
+
+
+def describe_molecule(smiles: str) -> dict[str, Any]:
+    """Computed descriptors for one species, with what kind of number each is.
+
+    Deliberately not an `Assessment`. A descriptor cannot be inconsistent with
+    anything, so it is not a verdict and must not arrive in a shape that
+    adjudicates: handing a caller a formula and a refutation in one envelope
+    invites them to average the two. Ask `assess_molecule` whether the species
+    can exist; ask this what it weighs.
+
+    Nothing here is a measured physical property. `l0_perception.descriptors`
+    says what `exact`, `convention` and `proxy` mean, and the distinction is
+    load-bearing rather than decorative.
+    """
+    return descriptor_report(smiles)
 
 
 def _run_mixture(

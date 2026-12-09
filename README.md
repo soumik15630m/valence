@@ -44,6 +44,28 @@ no barrier is computed, so it says the components are not independent under the
 encoded step library, not that the mixture reacts. Refutation in a mixture comes
 from a component that cannot exist, never from the pairing rule.
 
+And a molecule can simply be described, with no claim assessed at all:
+
+```python
+from valence import describe_molecule
+
+report = describe_molecule("Cn1c(=O)c2c(ncn2C)n(C)c1=O")
+report["descriptors"]["exact"][0]["value"]  # 'C8H10N4O2'
+report["descriptors"]["proxy"][1]["name"]  # 'crippen_logp'
+report["descriptors"]["proxy"][1]["proxy_for"]  # 'the measured octanol-water ...'
+```
+
+Every descriptor says which kind of number it is. `exact` is fixed by the
+structure, so two correct implementations agree on it. `convention` is exact
+once a counting rule is chosen, and the rule is somebody's choice. `proxy` is
+exactly computed and stands in for a measurable it is not: Crippen logP is the
+number the Crippen atom contributions produce, which for caffeine is -1.03
+against a measured octanol-water logP near zero.
+
+This is not an `Assessment` and carries no verdict. A descriptor cannot be
+inconsistent with anything, so handing it back in the same envelope as a
+refutation would only invite someone to average the two.
+
 ## Why verdict kinds, not scores
 
 Averaging heterogeneous evidence into one plausibility number destroys the

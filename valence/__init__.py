@@ -4,7 +4,13 @@ It reports what is inconsistent with a reaction claim and what it cannot
 decide. It never reports that a reaction works.
 """
 
-from valence.engine import assess_mixture, assess_molecule, assess_reaction, assess_route
+from valence.engine import (
+    assess_mixture,
+    assess_molecule,
+    assess_reaction,
+    assess_route,
+    describe_molecule,
+)
 from valence.l2_reactivity.transformation import assess_route_compatibility
 from valence.l5_learned.conformal import Calibration
 from valence.ruleset import RULES, RULESET_VERSION
@@ -22,4 +28,5 @@ __all__ = [
     "assess_reaction",
     "assess_route",
     "assess_route_compatibility",
+    "describe_molecule",
 ]
