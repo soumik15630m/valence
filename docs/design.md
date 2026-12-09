@@ -244,11 +244,18 @@ explanation is the one returned and exhaustion is reported rather than hidden.
 Proton transfer at a heteroatom is treated as free, on the same basis that
 hydrogen is omittable in L1.
 
-Only polar steps are encoded. The library expresses O-, N- and S-alkylation, the
-Williamson ether synthesis, E2 elimination and amide coupling, recovering the
-textbook three-step sequence for the last of these. Organometallic, radical and
-pericyclic families are absent, so most cross-coupling chemistry returns
-`unknown`.
+The library is polar plus one pericyclic step. It expresses O-, N- and
+S-alkylation, the Williamson ether synthesis, E2 elimination, amide coupling,
+the aldol addition and the Diels-Alder cycloaddition, recovering the textbook
+sequence for the amide and the three-step enolate route for the aldol.
+Organometallic and radical families are absent, so most cross-coupling
+chemistry still returns `unknown`.
+
+The aldol needed two steps that the heteroatom-only library could not express:
+a carbon acid deprotonation alpha to a carbonyl, and addition of the resulting
+carbanion to a carbonyl. Neither is treated as free, unlike proton transfer at
+a heteroatom; a carbon acid is not a heteroatom acid and pretending otherwise
+would let the search reach enolates for nothing.
 
 **Failing to find a mechanism is `unknown` and never a refutation.** The library
 is incomplete by construction. A system reporting "I could not explain this" as

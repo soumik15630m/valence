@@ -31,8 +31,9 @@ MAX_STATES = 4000
 
 MECHANISM_SCOPE = (
     "The encoded elementary step library only, which covers polar steps at "
-    "saturated carbon and at carbonyls. Organometallic, radical and pericyclic "
-    "families are not encoded. Proton transfer at a heteroatom is treated as "
+    "saturated carbon and at carbonyls and the Diels-Alder cycloaddition. "
+    "Organometallic and radical families are not encoded, and the pericyclic "
+    "family holds one step. Proton transfer at a heteroatom is treated as "
     "free, since a reported reaction does not list its acid or base. Finding a "
     "mechanism shows the transformation is expressible, not that it occurs; "
     "finding none shows only that this library cannot express it"
@@ -113,6 +114,26 @@ STEPS: tuple[ElementaryStep, ...] = (
         "polar",
         "[C;X4;H1,H2,H3:1]-[C;X4:2]-[Cl,Br,I:3]>>[C:1]=[C:2].[*-:3]",
         "Bimolecular elimination; Ingold",
+    ),
+    ElementaryStep(
+        "deprotonate_alpha_to_carbonyl",
+        "polar",
+        "[C;X4;!$(C=O);H1,H2,H3:1]-[C:2]=[O:3]>>[C-:1]-[C:2]=[O:3]",
+        "Enolate formation; carbon acid deprotonation alpha to a carbonyl",
+    ),
+    ElementaryStep(
+        "carbanion_addition_to_carbonyl",
+        "polar",
+        "[C-:1].[C:2]=[O:3]>>[C+0:1]-[C:2]-[O-:3]",
+        "Aldol addition; nucleophilic addition of a carbanion to a carbonyl",
+        arity=2,
+    ),
+    ElementaryStep(
+        "diels_alder",
+        "pericyclic",
+        "[C:1]=[C:2]-[C:3]=[C:4].[C:5]=[C:6]>>[C:1]1-[C:2]=[C:3]-[C:4]-[C:5]-[C:6]-1",
+        "Diels-Alder [4+2] cycloaddition; Diels and Alder, Ann. 1928, 460, 98",
+        arity=2,
     ),
 )
 

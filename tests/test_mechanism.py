@@ -11,6 +11,7 @@ from rdkit import Chem
 
 from valence.engine import assess_reaction
 from valence.l3_mechanism.search import (
+    MECHANISM_SCOPE,
     STEP_INDEX,
     STEPS,
     _reaction,
@@ -27,6 +28,8 @@ EXPRESSIBLE = {
     "williamson_ether": ("CCOC", ("CCO", "CI")),
     "e2_elimination": ("C=CC", ("CC(C)Br",)),
     "amide_coupling": ("CNC(C)=O", ("CC(=O)O", "CN")),
+    "aldol_addition": ("CC(=O)CC(O)c1ccccc1", ("CC(C)=O", "O=Cc1ccccc1")),
+    "diels_alder": ("C1=CCCCC1", ("C=CC=C", "C=C")),
 }
 
 # Families the library does not encode. These must come back unknown.
@@ -65,6 +68,9 @@ def test_step_products_are_chemically_valid():
         "capture_carbocation": ("C[C+](C)C", "[O-]C"),
         "keto_enol_tautomerisation": ("CC(C)=O",),
         "e2_elimination": ("CC(C)Br",),
+        "deprotonate_alpha_to_carbonyl": ("CC(C)=O",),
+        "carbanion_addition_to_carbonyl": ("[CH2-]C(C)=O", "O=Cc1ccccc1"),
+        "diels_alder": ("C=CC=C", "C=C"),
     }
     assert set(probes) == set(STEP_INDEX), "every step needs a probe"
     for name, pool in probes.items():
@@ -143,6 +149,7 @@ def test_an_uninterpretable_input_degrades_to_unknown():
 
 
 def test_the_library_covers_more_than_one_family_slot():
-    assert {s.family for s in STEPS} == {"polar"}, (
-        "only polar steps are encoded; update the scope text if this changes"
+    assert {s.family for s in STEPS} == {"polar", "pericyclic"}, (
+        "the encoded families are listed in the rule scope; update it if this changes"
     )
+    assert "Organometallic and radical families are not encoded" in MECHANISM_SCOPE

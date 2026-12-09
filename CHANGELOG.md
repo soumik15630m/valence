@@ -20,6 +20,12 @@ breaking change for anyone who stored a verdict.
 - The `mixture` rule subject, and `L3.mixture.reactive_pair`, which names pairs
   coupled by an encoded elementary step. It emits `unknown` and never
   `refutation`: no barrier is computed, so a pairing is an open question.
+- Three elementary steps: `deprotonate_alpha_to_carbonyl` and
+  `carbanion_addition_to_carbonyl`, which together make the aldol addition
+  expressible, and `diels_alder`, the first pericyclic step. Mechanism search
+  reaches more chemistry, and `L3.mixture.reactive_pair` can couple a diene to
+  a dienophile. No refuting rule was added, so no claim becomes refuted that
+  was not already.
 - `Ruleset.by_subject`, and `subject` in the rule manifest.
 - `py.typed`, so the annotations reach consumers.
 - An architecture test enforcing that a layer imports only from layers below
@@ -28,9 +34,13 @@ breaking change for anyone who stored a verdict.
 
 ### Changed
 
-- `RULESET_VERSION` is `valence-ruleset-0.4.0`. The rule manifest gained a
-  `subject` field, so its digest moves. No refuting rule was added or removed
-  and no verdict changes, so a stored verdict stays interpretable.
+- `RULESET_VERSION` is `valence-ruleset-0.5.0`. The rule manifest gained a
+  `subject` field and the mechanism scope text changed, so its digest moves.
+  No refuting rule was added or removed, so nothing that was consistent
+  becomes refuted and a stored verdict stays interpretable. A claim that
+  previously had no expressible mechanism may now have one, which is a
+  `consistency` and never a proof: any recorded mechanism-coverage count
+  taken before this predates the larger library.
 - Modules moved into packages named for the layer they implement. The import
   paths behind `valence.verdict` are not a compatibility surface, but they did
   move, so a consumer reaching past the public API must follow:

@@ -27,7 +27,7 @@ from valence.verdict import Verdict, digest
 
 #: Bumping the major version is a breaking change for consumers: adding a
 #: refutation rule can turn a previously consistent claim into a refuted one.
-RULESET_VERSION = "valence-ruleset-0.4.0"
+RULESET_VERSION = "valence-ruleset-0.5.0"
 
 Promotion = Literal["advisory", "mandatory"]
 
