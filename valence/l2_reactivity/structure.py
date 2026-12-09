@@ -19,7 +19,7 @@ from typing import Any
 
 from rdkit import Chem
 
-from valence.groups import _mol, _pattern
+from valence.l0_perception.groups import _mol, _pattern
 from valence.ruleset import rule
 from valence.verdict import Verdict
 

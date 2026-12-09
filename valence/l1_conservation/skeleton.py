@@ -28,8 +28,8 @@ from typing import Any
 from rdkit import Chem
 from rdkit.Chem import rdFMCS
 
+from valence.l0_perception.species import ChemistryError
 from valence.ruleset import SCOPE_RULESET, rule
-from valence.species import ChemistryError
 from valence.verdict import Verdict
 
 #: Pinned and reported with every finding: a coverage number computed under

@@ -9,7 +9,9 @@ from __future__ import annotations
 
 import pytest
 
-from valence.conservation import (
+from valence.engine import assess_reaction
+from valence.l0_perception.species import ChemistryError
+from valence.l1_conservation.balance import (
     carbon_oxidation_total,
     charge_balance,
     check_closure,
@@ -23,8 +25,6 @@ from valence.conservation import (
     oxidation_states,
     skeleton_elements,
 )
-from valence.engine import assess_reaction
-from valence.species import ChemistryError
 
 # Reported chemistry. None of these may be refuted.
 REAL = {

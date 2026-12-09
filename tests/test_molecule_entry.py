@@ -13,8 +13,8 @@ from __future__ import annotations
 import pytest
 
 from valence import assess_molecule, assess_reaction
+from valence.l0_perception.species import ChemistryError
 from valence.ruleset import RULES, Rule, Ruleset
-from valence.species import ChemistryError
 from valence.verdict import Verdict
 
 # Ordinary, unambiguously real compounds. Nothing encoded may refute these.

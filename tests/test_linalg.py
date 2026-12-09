@@ -12,7 +12,7 @@ from itertools import product as iter_product
 
 import pytest
 
-from valence.linalg import (
+from valence.numeric.linalg import (
     bounded_integer_solution,
     feasible_strictly_positive,
     phase_one_feasible,

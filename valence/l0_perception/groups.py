@@ -14,7 +14,7 @@ from typing import Any
 
 from rdkit import Chem
 
-from valence.species import ChemistryError
+from valence.l0_perception.species import ChemistryError
 
 
 @dataclass(frozen=True)

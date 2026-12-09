@@ -9,11 +9,11 @@ from __future__ import annotations
 
 import pytest
 
-from valence import skeleton
 from valence.engine import assess_reaction
+from valence.l0_perception.species import ChemistryError
+from valence.l1_conservation import skeleton
+from valence.l1_conservation.skeleton import MCS_SETTINGS, check_roles, check_skeleton, coverage
 from valence.ruleset import RULES
-from valence.skeleton import MCS_SETTINGS, check_roles, check_skeleton, coverage
-from valence.species import ChemistryError
 
 SUZUKI = ("CCOC(=O)c1ccc(-c2ccccc2)cc1", ["CCOC(=O)c1ccc(Br)cc1", "OB(O)c1ccccc1"])
 AMIDE = ("CC(=O)Nc1ccccc1", ["CC(=O)O", "Nc1ccccc1"])

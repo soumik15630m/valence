@@ -14,7 +14,7 @@ from collections import Counter
 from collections.abc import Sequence
 from typing import Any
 
-from valence.groups import occurrences, perceive, protecting_groups
+from valence.l0_perception.groups import occurrences, perceive, protecting_groups
 from valence.ruleset import SCOPE_RULESET, rule
 from valence.verdict import Verdict
 

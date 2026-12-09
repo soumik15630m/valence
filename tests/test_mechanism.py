@@ -10,7 +10,7 @@ import pytest
 from rdkit import Chem
 
 from valence.engine import assess_reaction
-from valence.mechanism import (
+from valence.l3_mechanism.search import (
     STEP_INDEX,
     STEPS,
     _reaction,

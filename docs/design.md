@@ -30,6 +30,11 @@ a separate calibrated quantity that
 Not implemented. A score with no calibration behind it is exactly the thing
 this engine refuses, so it ships when the calibration does, not before.
 
+Confirmed afterwards by the owner: no aggregation. Whatever number eventually
+ships is a measurement of its own, never a summary of the verdicts. The gate
+forbidding averaged verdict kinds stands unamended, and this decision adds no
+exception to it.
+
 **2. "Can these exist together" is a separate question from "do these react".**
 Both are wanted. `assess_reaction` keeps its meaning - precursors and a claimed
 product - and mixture assessment gets its own entry point rather than being

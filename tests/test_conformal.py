@@ -11,7 +11,7 @@ import random
 
 import pytest
 
-from valence.conformal import (
+from valence.l5_learned.conformal import (
     Calibration,
     CalibrationError,
     check_conformal,

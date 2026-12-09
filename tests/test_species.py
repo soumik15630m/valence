@@ -6,7 +6,7 @@ import pytest
 from rdkit import Chem
 from rdkit.Chem import rdMolDescriptors
 
-from valence.species import (
+from valence.l0_perception.species import (
     CONVENTIONS,
     CONVENTIONS_DIGEST,
     ChemistryError,

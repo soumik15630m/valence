@@ -22,8 +22,8 @@ from typing import Any
 from rdkit import Chem
 from rdkit.Chem import AllChem
 
+from valence.l0_perception.species import ChemistryError, identity
 from valence.ruleset import rule
-from valence.species import ChemistryError, identity
 from valence.verdict import Verdict
 
 MAX_DEPTH = 4

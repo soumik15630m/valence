@@ -5,14 +5,14 @@ from __future__ import annotations
 from collections.abc import Sequence
 from typing import Any
 
-from valence import conformal as _conformal  # noqa: F401  (registers L5 rules)
-from valence import conservation as _conservation  # noqa: F401  (registers L1 rules)
-from valence import mechanism as _mechanism  # noqa: F401  (registers L3 rules)
-from valence import reactivity as _reactivity  # noqa: F401  (registers L2 rules)
-from valence import skeleton as _skeleton  # noqa: F401  (registers L1/L2 rules)
-from valence import structure as _structure  # noqa: F401  (registers L2 rules)
+from valence.l0_perception.species import CONVENTIONS, CONVENTIONS_DIGEST, species
+from valence.l1_conservation import balance as _balance  # noqa: F401  (registers L1 rules)
+from valence.l1_conservation import skeleton as _skeleton  # noqa: F401  (registers L1/L2)
+from valence.l2_reactivity import structure as _structure  # noqa: F401  (registers L2 rules)
+from valence.l2_reactivity import transformation as _transformation  # noqa: F401  (L2 rules)
+from valence.l3_mechanism import search as _search  # noqa: F401  (registers L3 rules)
+from valence.l5_learned import conformal as _conformal  # noqa: F401  (registers L5 rules)
 from valence.ruleset import RULES, Rule, Ruleset
-from valence.species import CONVENTIONS, CONVENTIONS_DIGEST, species
 from valence.verdict import Assessment, Coverage, Verdict, adjudicate
 
 
@@ -143,7 +143,7 @@ def assess_route(
     """Assess each step of a route independently.
 
     Per-step assessment is not route assessment. The cross-step observations
-    live in `valence.reactivity.assess_route_compatibility`, which this does not
+    live in `valence.l2_reactivity.transformation.assess_route_compatibility`, which this does not
     call: a caller wanting both asks for both.
     """
     out: list[Assessment] = []

@@ -22,8 +22,8 @@ A molecule can be asked about on its own, with no transformation claimed:
 ```python
 from valence import assess_molecule
 
-assess_molecule("C1=C2CCC1CC2").outcome   # 'refuted', a bridgehead alkene
-assess_molecule("C1CCCC#CCC1").outcome    # not refuted; cyclooctyne is real
+assess_molecule("C1=C2CCC1CC2").outcome  # 'refuted', a bridgehead alkene
+assess_molecule("C1CCCC#CCC1").outcome  # not refuted; cyclooctyne is real
 ```
 
 Only rules that reason about a species run there. `refuted` means an encoded
@@ -54,10 +54,32 @@ A refutation reading "the listed precursors cannot supply fluorine" is not a
 claim of chemical impossibility: an omitted reagent could supply it. That
 limitation is printed with the verdict, not buried in documentation.
 
+## Layout
+
+The directories are the layers, and imports run one way only, down this list.
+`tests/test_architecture.py` fails the build if they do not.
+
+```
+valence/
+  verdict.py          the boundary; the only compatibility obligation
+  ruleset.py          rule registry and the promotion gate
+  engine.py           orchestration
+  numeric/            exact arithmetic, no chemistry in it
+  l0_perception/      identity, composition, tautomer and resonance ensemble
+  l1_conservation/    element sourcing, closure, redox, charge, atom maps
+  l2_reactivity/      isolability, groups, selectivity obligations
+  l3_mechanism/       elementary steps and the budgeted search
+  l5_learned/         conformal prediction
+```
+
+L4, the physical layer, is absent on purpose. `docs/design.md` records why, and
+what was measured and rejected.
+
 ## Status
 
-Implemented and tested: L0 perception and species, L1 conservation, the verdict
-algebra, the rule registry and its promotion gate.
+Implemented and tested: L0 perception and species, L1 conservation, L2
+isolability and selectivity, L3 mechanism search, L5 conformal prediction, the
+verdict algebra, the rule registry and its promotion gate.
 
 Every refuting rule is `advisory` until it has been measured on a named
 reference set and shown not to raise the false-refutation rate. The gate reads a

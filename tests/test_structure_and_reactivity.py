@@ -5,7 +5,7 @@ from __future__ import annotations
 import pytest
 
 from valence.engine import assess_reaction
-from valence.groups import (
+from valence.l0_perception.groups import (
     GROUP_LIST,
     PROTECTING_GROUPS,
     ancestors,
@@ -15,7 +15,8 @@ from valence.groups import (
     profile,
     protecting_groups,
 )
-from valence.reactivity import (
+from valence.l2_reactivity.structure import check_isolable, structural_report
+from valence.l2_reactivity.transformation import (
     assess_route_compatibility,
     check_selectivity,
     group_delta,
@@ -23,7 +24,6 @@ from valence.reactivity import (
     route_protecting_groups,
     selectivity_obligations,
 )
-from valence.structure import check_isolable, structural_report
 
 # One positive fixture per encoded group. A pattern with no fixture proving it
 # fires is dead code.

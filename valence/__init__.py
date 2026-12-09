@@ -4,9 +4,9 @@ It reports what is inconsistent with a reaction claim and what it cannot
 decide. It never reports that a reaction works.
 """
 
-from valence.conformal import Calibration
 from valence.engine import assess_molecule, assess_reaction, assess_route
-from valence.reactivity import assess_route_compatibility
+from valence.l2_reactivity.transformation import assess_route_compatibility
+from valence.l5_learned.conformal import Calibration
 from valence.ruleset import RULES, RULESET_VERSION
 from valence.verdict import BOUNDARY_VERSION, Assessment, Verdict
 

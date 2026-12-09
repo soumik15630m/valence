@@ -10,16 +10,18 @@ from __future__ import annotations
 import pytest
 
 import valence  # noqa: F401  (import registers every layer's rules)
-from valence.conformal import check_conformal
-from valence.conservation import (
+from valence.l1_conservation.balance import (
     check_charge,
     check_closure,
     check_deficit,
     check_mapped_provenance,
     check_redox,
 )
-from valence.mechanism import check_mechanism
-from valence.reactivity import check_group_delta, check_selectivity
+from valence.l1_conservation.skeleton import check_roles, check_skeleton
+from valence.l2_reactivity.structure import check_isolable
+from valence.l2_reactivity.transformation import check_group_delta, check_selectivity
+from valence.l3_mechanism.search import check_mechanism
+from valence.l5_learned.conformal import check_conformal
 from valence.ruleset import (
     MAX_FALSE_REFUTATION,
     RULES,
@@ -31,8 +33,6 @@ from valence.ruleset import (
     required_clean_sample,
     rule,
 )
-from valence.skeleton import check_roles, check_skeleton
-from valence.structure import check_isolable
 
 #: Each registered rule paired with a call that makes it produce a verdict.
 EXERCISE = {

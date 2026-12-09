@@ -23,9 +23,13 @@ from typing import Any
 
 from rdkit import Chem
 
-from valence.linalg import bounded_integer_solution, feasible_strictly_positive, search_space
+from valence.l0_perception.species import ChemistryError, Element, composition, identity
+from valence.numeric.linalg import (
+    bounded_integer_solution,
+    feasible_strictly_positive,
+    search_space,
+)
 from valence.ruleset import SCOPE_REPRESENTED, rule
-from valence.species import ChemistryError, Element, composition, identity
 from valence.verdict import Verdict
 
 #: Elements whose source a reported reaction routinely leaves unlisted:
