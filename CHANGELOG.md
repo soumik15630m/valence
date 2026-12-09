@@ -32,9 +32,30 @@ breaking change for anyone who stored a verdict.
   it, that `valence.verdict` depends on nothing, and that the public surface is
   exactly what is declared.
 
+### Fixed
+
+- `L2.structure.isolable` no longer refutes fused and spiro alkenes as
+  anti-Bredt. Its bridgehead test was "a carbon in two rings with three ring
+  bonds", which is equally true of a ring-fusion carbon, so steroid enones and
+  fused imides were refuted. A bridged pair must now share three or more atoms.
+  Measured on 5,000 reported reactions, the rule's refutations fall from 50 to
+  1, and the one that remains is a corpus row whose precursor is a norbornadiene
+  with the double bonds drawn onto both bridgeheads.
+- The same rule's ring-size guard read RDKit's *smallest* rings, so
+  bicyclo[3.3.1]non-1-ene and bicyclo[4.3.1]dec-1-ene were refuted although
+  both are isolable. It now reads Wiseman's largest cycle through the
+  bridgehead, `r1 + r2 - 2b + 2` for a pair sharing `b` atoms. Polycyclic cages
+  are excluded by scope: three rings meet at a cage bridgehead and the
+  two-bridge formula overstates its cycle, so adamantene and cubene are
+  declared misses rather than accidental catches.
+
+  Both are narrowings. A claim this rule previously refuted may now come back
+  consistent, so a stored `refuted` verdict from an earlier ruleset is not
+  reproducible - recheck anything that relied on one.
+
 ### Changed
 
-- `RULESET_VERSION` is `valence-ruleset-0.5.0`. The rule manifest gained a
+- `RULESET_VERSION` is `valence-ruleset-0.6.0`. The rule manifest gained a
   `subject` field and the mechanism scope text changed, so its digest moves.
   No refuting rule was added or removed, so nothing that was consistent
   becomes refuted and a stored verdict stays interpretable. A claim that
@@ -60,4 +81,6 @@ breaking change for anyone who stored a verdict.
 ### Unchanged
 
 - `BOUNDARY_VERSION` is still `valence-verdict-v1`.
-- No rule was promoted. Every refuting rule remains advisory.
+- No rule was promoted. Every refuting rule remains advisory, including the two
+  that now clear the false-refutation ceiling on reported reactions. Promotion
+  is a separate recorded act.

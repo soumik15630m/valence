@@ -23,9 +23,10 @@ from valence.l0_perception.groups import _mol, _pattern
 from valence.ruleset import rule
 from valence.verdict import Verdict
 
-#: Bredt's rule holds for bridged bicyclics below roughly eight ring atoms;
-#: above that the bridgehead alkene becomes accessible (anti-Bredt alkenes are
-#: isolable in larger systems).
+#: Wiseman's criterion: a bridgehead alkene is isolable once the largest ring
+#: containing it reaches eight atoms. bicyclo[3.3.1]non-1-ene, whose alkene
+#: sits in an eight-membered cycle, was isolated in 1967; bicyclo[3.2.1]oct-1-
+#: ene, one atom smaller, is a transient.
 MAX_ANTI_BREDT_RING = 7
 
 #: Cyclooctyne is isolable and cycloheptyne is not.
@@ -43,23 +44,59 @@ def _ring_sizes(mol: Chem.Mol, index: int) -> list[int]:
     return [len(ring) for ring in info.AtomRings() if index in ring]
 
 
+def bridgehead_cycle_sizes(mol: Chem.Mol, index: int) -> list[int]:
+    """Largest cycle through each bridged ring pair meeting at `index`.
+
+    Two decisions live here, and the rule refutes real chemistry if either is
+    wrong.
+
+    Which pairs count. An atom in two rings carrying three ring bonds is not a
+    bridgehead: that is equally true of a spiro atom, whose rings share one
+    atom, and of a ring-fusion atom, whose rings share one bond. Three shared
+    atoms is what separates a bridge from a fusion. Measured consequence of
+    conflating them: the earlier test fired on 50 of 5000 reported reactions,
+    every one a fused system. Steroid enones are the clearest case - the C=C
+    sits at a 6-6 ring fusion and the compounds are sold by the kilogram.
+
+    Which size counts. Wiseman's, the largest ring containing the alkene, not
+    the smallest. RDKit reports a symmetrized smallest set, in which both rings
+    of bicyclo[3.3.1]nonane are six-membered; the cycle that actually holds the
+    bridgehead alkene is the eight-membered one spanning the two long bridges.
+    For a pair sharing `b` atoms it has r1 + r2 - 2b + 2 atoms.
+    """
+    rings = [set(ring) for ring in mol.GetRingInfo().AtomRings() if index in ring]
+    sizes: list[int] = []
+    for position, first in enumerate(rings):
+        for second in rings[position + 1 :]:
+            shared = len(first & second)
+            if shared >= 3:
+                sizes.append(len(first) + len(second) - 2 * shared + 2)
+    return sizes
+
+
 def anti_bredt_bridgeheads(smiles: str) -> list[dict[str, Any]]:
     """Double bonds at the bridgehead of a small bridged bicyclic system.
 
-    A bridgehead here is an atom in two rings carrying three ring bonds. The
-    guard is the largest ring through that atom, so norbornene - whose alkene
-    sits in a ring but not at a bridgehead - is untouched.
+    The guard reads the largest bridgehead cycle, because one ring big enough
+    to hold the alkene is enough to make it isolable. The rule is therefore
+    silent on larger bridged systems, on fused and spiro alkenes, and on
+    norbornene, whose alkene sits in a ring but not at a bridgehead.
     """
     mol = _mol(smiles)
     found: list[dict[str, Any]] = []
     for match in mol.GetSubstructMatches(_pattern("[#6;R2;x3]=[#6]")):
         bridgehead = match[0]
-        sizes = _ring_sizes(mol, bridgehead)
-        if sizes and max(sizes) <= MAX_ANTI_BREDT_RING:
+        cycles = bridgehead_cycle_sizes(mol, bridgehead)
+        # `R2` means "in exactly two rings", so a match has one bridged pair and
+        # one cycle size. Cage bridgeheads sit in three rings and never match,
+        # which is deliberate: the two-bridge arithmetic below does not hold for
+        # them, and a miss costs less than a false refutation.
+        if cycles and max(cycles) <= MAX_ANTI_BREDT_RING:
             found.append(
                 {
                     "bridgehead_atom": bridgehead,
-                    "ring_sizes_through_bridgehead": sorted(sizes),
+                    "bridgehead_cycle_sizes": sorted(cycles),
+                    "ring_sizes_through_bridgehead": sorted(_ring_sizes(mol, bridgehead)),
                 }
             )
     return found
@@ -100,8 +137,12 @@ _FINDINGS: tuple[tuple[str, str, str, str], ...] = (
     (
         "anti_bredt",
         "a double bond at the bridgehead of a bridged bicyclic system",
-        "Bredt's rule; Bredt, Justus Liebigs Ann. Chem. 1924, 437, 1",
-        f"bridged bicyclics whose largest bridgehead ring has at most {MAX_ANTI_BREDT_RING} atoms",
+        "Bredt's rule; Bredt, Justus Liebigs Ann. Chem. 1924, 437, 1. "
+        "Ring-size criterion from Wiseman, J. Am. Chem. Soc. 1967, 89, 5966",
+        "bridged bicyclics only, and only where the largest cycle through the "
+        f"bridgehead has at most {MAX_ANTI_BREDT_RING} atoms. Fused and spiro "
+        "alkenes are outside it, as are larger bridged systems and polycyclic "
+        "cages",
     ),
     (
         "strained_ring_alkyne",

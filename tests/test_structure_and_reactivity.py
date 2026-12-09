@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import pytest
+from rdkit import Chem
 
 from valence.engine import assess_reaction
 from valence.l0_perception.groups import (
@@ -15,7 +16,13 @@ from valence.l0_perception.groups import (
     profile,
     protecting_groups,
 )
-from valence.l2_reactivity.structure import check_isolable, structural_report
+from valence.l2_reactivity.structure import (
+    STRUCTURE_SCOPE,
+    anti_bredt_bridgeheads,
+    bridgehead_cycle_sizes,
+    check_isolable,
+    structural_report,
+)
 from valence.l2_reactivity.transformation import (
     assess_route_compatibility,
     check_selectivity,
@@ -66,10 +73,27 @@ ISOLABLE = {
     "benzene": "c1ccccc1",
     "naphthalene": "c1ccc2ccccc2c1",
     "cubane": "C12C3C4C1C5C4C3C25",
+    # Fused, not bridged. Every one of these is a reported compound the
+    # bridgehead test refuted before it distinguished a bridge from a fusion;
+    # they are the measured false refutations, kept as fixtures.
+    "steroid_enone": "C[C@]12CCC(=O)C=C1CC[C@H]1[C@@H]3CCC(=O)[C@@]3(C)CC[C@@]12O",
+    "fused_cyclohexene_anhydride": "O=C1OC(=O)C2=C1CCCC2",
+    "fused_cyclohexene_imide": "O=C1C2=C(CCCC2)C(=O)N1c1cccc(O)c1",
+    "dibenzoxepine_alcohol": "OC1CCC2=C(C1)c1ccccc1Oc1ccccc12",
+    # Bridged, genuinely anti-Bredt, and isolable anyway: the alkene lies in a
+    # cycle of eight atoms or more. Wiseman prepared the first of these in 1967,
+    # which is what the ring-size guard exists to let through.
+    "bicyclo[3.3.1]non-1-ene": "C1=C2CCCC1CCC2",
+    "bicyclo[4.3.1]dec-1-ene": "C1=C2CCCCC1CCC2",
+    "bicyclo[5.3.1]undec-1-ene": "C1=C2CCCCCC1CCC2",
 }
 
+# A bridged bicyclic shares three or more atoms between its rings; a fused one
+# shares two and a spiro one shares a single atom. Only the first makes a
+# bridgehead, and Bredt's rule is about bridgeheads.
 NOT_ISOLABLE = {
     "bicyclo[2.2.1]hept-1-ene": ("C1=C2CCC1CC2", "anti_bredt"),
+    "bicyclo[3.2.1]oct-1-ene": ("C1=C2CCCC1CC2", "anti_bredt"),
     "cycloheptyne": ("C1CCC#CCC1", "strained_ring_alkyne"),
     "cyclohexyne": ("C1CCC#CC1", "strained_ring_alkyne"),
     "cyclobutadiene": ("C1=CC=C1", "antiaromatic_four_ring"),
@@ -218,3 +242,71 @@ def test_route_compatibility_is_observational():
 def test_route_compatibility_needs_a_step():
     with pytest.raises(ValueError):
         assess_route_compatibility([])
+
+
+BRIDGEHEAD_CYCLES = {
+    # Bredt's rule needs a bridge, and the cycle that decides is the largest
+    # one through the bridgehead. Both halves are asserted on named compounds
+    # rather than on the arithmetic that produces them.
+    "bicyclo[2.2.1]hept-1-ene": ("C1=C2CCC1CC2", [6]),
+    "bicyclo[3.2.1]oct-1-ene": ("C1=C2CCCC1CC2", [7]),
+    "bicyclo[3.3.1]non-1-ene": ("C1=C2CCCC1CCC2", [8]),
+    "bicyclo[4.3.1]dec-1-ene": ("C1=C2CCCCC1CCC2", [9]),
+    # The two-bridge arithmetic overstates a cage, where three rings meet at
+    # the atom. test_the_rule_is_silent_on_cage_bridgeheads is why that is
+    # harmless: the pattern never reaches one.
+    "adamantane": ("C1C2CC3CC1CC(C2)C3", [8]),
+    # Fused: two rings sharing one bond, so no pair qualifies.
+    "fused_cyclohexene_anhydride": ("O=C1OC(=O)C2=C1CCCC2", []),
+    "indene": ("C1=Cc2ccccc2C1", []),
+    # Spiro: two rings sharing one atom.
+    "spiro_enone": ("O=C1CCC2(CCCCC2)C1", []),
+}
+
+
+@pytest.mark.parametrize("name", sorted(BRIDGEHEAD_CYCLES))
+def test_bridgehead_cycles_are_measured_on_bridges_only(name):
+    smiles, expected = BRIDGEHEAD_CYCLES[name]
+    mol = Chem.MolFromSmiles(smiles)
+    found = sorted(
+        size for atom in range(mol.GetNumAtoms()) for size in bridgehead_cycle_sizes(mol, atom)
+    )
+    # Each bridged pair is reported once per shared atom, so compare the set.
+    assert sorted(set(found)) == expected, name
+
+
+CAGE_ALKENES = {
+    # Alkene carbons lying in three rings. Naming the cages is beside the
+    # point; what matters is that three rings meet at the carbon, so the
+    # two-bridge arithmetic does not describe it. Each test asserts that
+    # property of its own fixture before asserting the rule's silence.
+    "adamantene": "C1=C2CC3CC1CC(C2)C3",
+    "cubane_type_cage": "C1=C2C3C4C1C1C4C3C21",
+    "norbornane_type_cage": "C1=C2C3CC1CC23",
+}
+
+
+@pytest.mark.parametrize("label", sorted(CAGE_ALKENES))
+def test_the_rule_is_silent_on_cage_bridgeheads(label):
+    """A carbon where three rings meet is outside the rule's scope.
+
+    These cage alkenes are not isolable, so the silence is a declared miss and
+    not a claim about them. The alternative is applying two-bridge arithmetic
+    to a cage, which misdescribes the cycle and would refute by accident
+    rather than by rule: for two of these three it returns six.
+    """
+    smiles = CAGE_ALKENES[label]
+    mol = Chem.MolFromSmiles(smiles)
+    rings = mol.GetRingInfo().AtomRings()
+    caged = [
+        atom.GetIdx()
+        for atom in mol.GetAtoms()
+        if atom.GetHybridization() == Chem.HybridizationType.SP2
+        and len([r for r in rings if atom.GetIdx() in r]) > 2
+    ]
+    assert caged, label
+    assert not anti_bredt_bridgeheads(smiles), label
+
+
+def test_the_anti_bredt_scope_says_cages_are_excluded():
+    assert "cages" in STRUCTURE_SCOPE["anti_bredt"]

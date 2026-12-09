@@ -103,7 +103,16 @@ on a small sample is not mistaken for a guarantee.
 Measured on 406 expert-plausible proposals, the two rules that reach a consumer
 caused 0 false refutations. That bounds their rate at 0.0074 with 95%
 confidence, which does not clear the 0.004 ceiling: 748 clean samples are
-needed. Nothing is mandatory.
+needed, and 406 can never supply them.
+
+Measured again on 5,000 reactions reported in patents, they refute 0 and 1,
+bounding their rates at 0.00060 and 0.00095. Both clear the ceiling on that
+set, and the one refutation is a corpus row whose precursor cannot exist.
+Nothing is mandatory: promotion is a separate recorded act, and agreement with
+reported reactions is not the quantity the ceiling was derived from.
+
+That measurement is also what found the worst defect this engine has shipped:
+the anti-Bredt rule was refuting steroid enones. `docs/design.md` records it.
 
 ## License
 

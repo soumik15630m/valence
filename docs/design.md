@@ -296,8 +296,9 @@ check, so nothing ships here.
 
 **Reagent and condition reasoning.** No conditions are supplied to the engine.
 
-**Mandatory rules.** Every refuting rule is `advisory`, and after a measurement
-on real data it still is.
+**Mandatory rules.** Every refuting rule is `advisory`. Two of them now clear
+the ceiling on reported reactions, and they are still advisory, because
+promotion is the owner's decision and not a consequence of a measurement.
 
 Promotion needs a false-refutation rate on a named reference set below
 `MAX_FALSE_REFUTATION` (0.004, from ChemLab's measured 2/500 contradiction cost
@@ -324,6 +325,53 @@ reference set.
 
 This is the whole point of putting the gate in code: on the observed rate alone
 both rules would have been promoted on an estimate of zero.
+
+### A second instrument: reported reactions, 2026-12-09
+
+406 can never clear the gate, so the same quantity was measured on a different
+and much larger named set: 5,000 reactions reported in patents, taken as every
+331st clean row of ChemLab's pinned Lowe library. Documented chemistry is
+chemistry a refuting rule must not contradict. The set is weaker evidence than
+the expert one - patents carry publication bias and extraction error, so each
+refutation has to be read before it is called false - but it is 12 times the
+size.
+
+The first run found a real defect. `L2.structure.isolable` refuted **50 of
+5,000**, bound 0.0126, and all 25 recorded examples were the same mistake:
+`anti_bredt` firing on **fused** rings. Its bridgehead test was "a carbon in two
+rings with three ring bonds", which is equally true of a ring-fusion carbon.
+Steroid enones were being refuted. Reading the examples also exposed a second
+error in the same rule, which no example could have shown: the guard compared
+RDKit's *smallest* rings against the ring-size ceiling, so bicyclo[3.3.1]non-1-
+ene and bicyclo[4.3.1]dec-1-ene were refuted although both are isolable.
+
+Both are now fixed. A bridged pair must share three or more atoms, which is what
+separates a bridge from a fusion (two shared atoms) or a spiro centre (one). The
+size that decides is Wiseman's - the largest cycle through the bridgehead, which
+for a pair sharing `b` atoms has `r1 + r2 - 2b + 2` atoms - because one ring big
+enough to hold the alkene is enough to make it isolable. Polycyclic cages are
+excluded by scope rather than by arithmetic: three rings meet at a cage
+bridgehead and the two-bridge formula overstates its cycle, so adamantene and
+cubene are declared misses. A miss costs less than a false refutation.
+
+| Rule | Refutations | 95% upper bound | Clears 0.004 |
+| --- | ---: | ---: | --- |
+| `L1.balance.deficit` | 0 / 5,000 | 0.00060 | yes |
+| `L2.structure.isolable` | 1 / 5,000 | 0.00095 | yes |
+
+The one remaining refutation is not a false one. The refuted precursor,
+`C1=C2CCC(=C1)C2`, is C7H8 on a bicyclo[2.2.1] skeleton with a double bond at
+**each** bridgehead - a mis-written norbornadiene, same formula with the bonds
+moved onto the bridgeheads. Real norbornadiene, `C1=CC2C=CC1C2`, produces no
+finding. The rule is right and the corpus row is wrong. The bound above keeps
+counting it anyway, because a measurement that discounts its own inconvenient
+rows is not a measurement.
+
+Both rules now clear the ceiling on this set. Neither is promoted: promotion is
+a separate recorded act and the owner's decision, and the two reference sets do
+not agree on what they measure - expert-labelled plausibility is the quantity
+`MAX_FALSE_REFUTATION` was derived from, and reported-reaction agreement is not
+the same thing.
 
 ## Boundary and provenance
 
@@ -357,5 +405,9 @@ reach ChemLab fire on 19/408 and 2/408 expert-implausible proposals and on 0/406
 expert-plausible ones. They raise the engine's contradiction coverage from
 62/408 to 64/408 at no measured cost in false refutation.
 
-Still to do: a reference set large enough to promote anything, and a likelihood
-ratio for the rules that do not yet reach ChemLab.
+Measured on 5,000 reported reactions, the same two rules refute 0 and 1, the
+one being a corpus row whose precursor cannot exist. That is what fixing
+`anti_bredt` was worth; before it, the same measurement said 50.
+
+Still to do: an expert-labelled reference set large enough to promote anything,
+and a likelihood ratio for the rules that do not yet reach ChemLab.
