@@ -17,6 +17,19 @@ result.refutations[0].scope  # what the refutation does and does not assert
 result.feasibility  # 'unresolved'
 ```
 
+A molecule can be asked about on its own, with no transformation claimed:
+
+```python
+from valence import assess_molecule
+
+assess_molecule("C1=C2CCC1CC2").outcome   # 'refuted', a bridgehead alkene
+assess_molecule("C1CCCC#CCC1").outcome    # not refuted; cyclooctyne is real
+```
+
+Only rules that reason about a species run there. `refuted` means an encoded
+rule contradicts the species under that rule's scope; anything else means the
+encoded rules found nothing, which is not the same as the compound being fine.
+
 ## Why verdict kinds, not scores
 
 Averaging heterogeneous evidence into one plausibility number destroys the

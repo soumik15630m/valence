@@ -83,6 +83,57 @@ def assess_reaction(
     )
 
 
+def assess_molecule(
+    smiles: str,
+    *,
+    ruleset: Ruleset = RULES,
+    layers: Sequence[str] | None = None,
+    context: dict[str, Any] | None = None,
+) -> Assessment:
+    """Assess one species on its own, with no transformation claimed.
+
+    Only rules declaring `subject="species"` run. Selection is by declaration
+    and not by passing an empty precursor list: a transformation rule asked
+    about a lone molecule reasons from precursors that were never offered. The
+    L1 balance rules raise on an empty precursor list, which is recorded as
+    `error`, so admitting them here would make every molecule an error.
+
+    `outcome` is not a verdict on whether the compound exists. `refuted` means
+    an encoded rule is inconsistent with it existing as an isolable species
+    under the scope printed beside that rule; anything else means the encoded
+    rules found nothing, which is not evidence that the compound is fine.
+    """
+    selected = tuple(
+        r for r in ruleset.by_subject("species") if layers is None or r.layer in set(layers)
+    )
+    payload: dict[str, Any] = dict(context or {})
+
+    verdicts: list[Verdict] = []
+    for rule in selected:
+        verdicts.extend(_run(rule, smiles, (), payload))
+
+    decided = [v for v in verdicts if v.kind != "unknown"]
+    coverage = Coverage(
+        layers_run=tuple(sorted({r.layer for r in selected})),
+        layers_applicable=tuple(sorted({v.layer for v in decided})),
+        rules_evaluated=len(selected),
+        rules_applicable=len({v.rule for v in decided}),
+    )
+    subject = {
+        "species": species(smiles).payload(),
+        "claim": "the species exists as an isolable compound",
+        "perception": CONVENTIONS["version"],
+        "perception_digest": CONVENTIONS_DIGEST,
+    }
+    return adjudicate(
+        subject,
+        tuple(verdicts),
+        coverage,
+        ruleset.version,
+        provider_versions={"perception": CONVENTIONS["version"]},
+    )
+
+
 def assess_route(
     steps: Sequence[dict[str, Any]],
     *,

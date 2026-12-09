@@ -133,6 +133,7 @@ STRUCTURE_SCOPE = {
     ),
     citation="Bredt 1924; Breslow 1973; cycloalkyne ring strain",
     emits=("refutation", "consistency", "error"),
+    subject="species",
 )
 def check_isolable(product: str, precursors: Sequence[str], **_: Any) -> list[Verdict]:
     verdicts: list[Verdict] = []

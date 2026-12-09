@@ -8,6 +8,50 @@ Given a proposed transformation or route, which encoded chemical knowledge is
 Not "will this work". That needs an experiment. `chemical_feasibility` is
 `unresolved` in every assessment, permanently and by construction.
 
+## Scope decisions, 2026-12-09
+
+The owner set the programme: Valence is to be the rulebook of chemistry, and
+ChemLab an infrastructure system consuming it whose goal is retrosynthesis.
+Four decisions follow, two of which change what this document previously said.
+They are recorded here because a later reader would otherwise correct them back.
+
+**1. A score ships beside the verdicts, never inside them.** This document
+refuses a single plausibility number, and the hard gate still forbids averaging
+verdict kinds into one. The decision does not relax that. What is authorised is
+a separate calibrated quantity that
+
+- is not derived from the verdicts, by averaging or otherwise;
+- cannot refute, and cannot change `outcome`;
+- carries the calibration set it came from and its measured error;
+- is absent when no calibration covers the subject, rather than defaulted to a
+  midpoint, because a manufactured 0.5 is the invented confidence tier the gate
+  exists to prevent.
+
+Not implemented. A score with no calibration behind it is exactly the thing
+this engine refuses, so it ships when the calibration does, not before.
+
+**2. "Can these exist together" is a separate question from "do these react".**
+Both are wanted. `assess_reaction` keeps its meaning - precursors and a claimed
+product - and mixture assessment gets its own entry point rather than being
+folded into it. Conditions are still not supplied to the engine, so a mixture
+finding is scoped to what is decidable without them. Not implemented.
+
+**3. ChemLab proposes, Valence validates, a separate system judges.** Valence
+is not in ChemLab's search loop. It does not prune candidates and it does not
+rank them. This matters beyond architecture: every refuting rule here is
+advisory and the promotion gate is unmet, so a Valence refutation is not
+entitled to remove a candidate from anyone's search. Judgement - deciding what
+to do about a refutation - belongs to a third component that can be argued with
+separately.
+
+**4. Finished means all four open items.** A direct molecule entry point,
+wider rule and mechanism coverage, a reference set large enough to promote
+rules, and the physical layer. The target is a chemistry rulebook that answers
+for a molecule, for a proposed reaction and for a mixture.
+
+Implemented since: the molecule entry point, and the rule `subject` declaration
+that makes it safe.
+
 ## Layers
 
 ```
@@ -115,6 +159,24 @@ ground a refutation: a rounding error there means telling a chemist their
 correct reaction is impossible. There is no mainstream Python package providing
 exact rational linear feasibility, which is why this is written rather than
 imported. Soundness is property-tested against brute force.
+
+## The molecule entry point
+
+`assess_molecule` asks one question about one species: is any encoded rule
+inconsistent with it existing as an isolable compound. It is not `assess_reaction`
+with an empty precursor list. Every rule declares a `subject`, `reaction` or
+`species`, and only species rules run here.
+
+The declaration is not bookkeeping. Handed a lone molecule, the L1 balance
+rules raise on the empty precursor list; the engine records a raised rule as
+`error`, so an entry point that ran every rule would report every molecule
+submitted to it as an error carrying no finding. Selection by declared subject
+is what prevents that, and a seeded-defect run confirms the tests catch it.
+
+`refuted` here means an encoded rule contradicts the species under that rule's
+printed scope. Anything else means the encoded rules found nothing, which is
+not evidence that the compound is fine: the encoded set is three strain and
+antiaromaticity findings.
 
 ## L2: structural plausibility, and named open questions
 

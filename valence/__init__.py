@@ -5,7 +5,7 @@ decide. It never reports that a reaction works.
 """
 
 from valence.conformal import Calibration
-from valence.engine import assess_reaction, assess_route
+from valence.engine import assess_molecule, assess_reaction, assess_route
 from valence.reactivity import assess_route_compatibility
 from valence.ruleset import RULES, RULESET_VERSION
 from valence.verdict import BOUNDARY_VERSION, Assessment, Verdict
@@ -17,6 +17,7 @@ __all__ = [
     "Assessment",
     "Calibration",
     "Verdict",
+    "assess_molecule",
     "assess_reaction",
     "assess_route",
     "assess_route_compatibility",

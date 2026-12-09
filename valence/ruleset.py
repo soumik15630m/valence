@@ -27,9 +27,18 @@ from valence.verdict import Verdict, digest
 
 #: Bumping the major version is a breaking change for consumers: adding a
 #: refutation rule can turn a previously consistent claim into a refuted one.
-RULESET_VERSION = "valence-ruleset-0.3.0"
+RULESET_VERSION = "valence-ruleset-0.4.0"
 
 Promotion = Literal["advisory", "mandatory"]
+
+#: What a rule reasons about. A species rule needs one molecule and nothing
+#: else; a reaction rule needs the transformation. The distinction is declared
+#: rather than inferred: handed a lone molecule, the L1 balance rules raise on
+#: the empty precursor list, which the engine records as `error`, so every
+#: molecule submitted would come back an error with no finding in it.
+Subject = Literal["reaction", "species"]
+
+SUBJECTS: tuple[str, ...] = ("reaction", "species")
 
 LAYERS: tuple[str, ...] = ("L0", "L1", "L2", "L3", "L4", "L5")
 
@@ -45,6 +54,7 @@ class Rule:
     citation: str
     emits: tuple[str, ...]
     check: Callable[..., Sequence[Verdict]]
+    subject: Subject = "reaction"
     promotion: Promotion = "advisory"
     #: Upper confidence bound on the false-refutation rate, not the observed
     #: rate: the bound is what the promotion gate reads.
@@ -57,6 +67,8 @@ class Rule:
     def __post_init__(self) -> None:
         if self.layer not in LAYERS:
             raise ValueError(f"Rule {self.id} names an unknown layer {self.layer}")
+        if self.subject not in SUBJECTS:
+            raise ValueError(f"Rule {self.id} names an unknown subject {self.subject}")
         if not self.citation.strip():
             raise ValueError(f"Rule {self.id} has no citation")
         if not self.scope.strip():
@@ -77,6 +89,7 @@ class Rule:
         return {
             "id": self.id,
             "layer": self.layer,
+            "subject": self.subject,
             "summary": self.summary,
             "scope": self.scope,
             "citation": self.citation,
@@ -117,6 +130,11 @@ class Ruleset:
 
     def by_layer(self, layer: str) -> tuple[Rule, ...]:
         return tuple(r for r in self.ordered() if r.layer == layer)
+
+    def by_subject(self, subject: str) -> tuple[Rule, ...]:
+        if subject not in SUBJECTS:
+            raise ValueError(f"Unknown rule subject {subject}")
+        return tuple(r for r in self.ordered() if r.subject == subject)
 
     def ordered(self) -> tuple[Rule, ...]:
         """Deterministic evaluation order: layer first, then rule id."""
@@ -164,6 +182,7 @@ class Ruleset:
             citation=rule.citation,
             emits=rule.emits,
             check=rule.check,
+            subject=rule.subject,
             promotion="mandatory",
             error_rate=bound,
             reference_set=reference_set,
@@ -275,6 +294,7 @@ def rule(
     scope: str,
     citation: str,
     emits: tuple[str, ...],
+    subject: Subject = "reaction",
     promotion: Promotion = "advisory",
     error_rate: float | None = None,
     reference_set: str | None = None,
@@ -290,6 +310,7 @@ def rule(
             citation=citation,
             emits=emits,
             check=fn,
+            subject=subject,
             promotion=promotion,
             error_rate=error_rate,
             reference_set=reference_set,
