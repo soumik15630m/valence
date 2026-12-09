@@ -36,6 +36,35 @@ breaking change for anyone who stored a verdict.
   feasibility claim. The toolkit version is part of the result, because two
   toolkits can disagree about the same named descriptor - this one's
   topological polar surface area omits sulfur and phosphorus by default.
+- **L4, the physical layer**, which this project deliberately did without until
+  a semiempirical method was pinned. GFN2-xTB through the `xtb` command line,
+  version 6.7.1, verified at the boundary on every run. `compute_physical`
+  returns a species' optimised energy and frontier orbital gap;
+  `assess_reaction(..., layers=["L4"])` adds a reaction energy.
+
+  Four constraints come with it, and they are the point rather than the
+  caveats:
+
+  - **No rule in L4 refutes anything**, and a test asserts it. A refutation
+    from a computed geometry kills [1.1.1]propellane, a real compound.
+  - **L4 does not run unless a caller names the layer.** `OPTIONAL_LAYERS` is
+    the new concept, and both entry points select through `Ruleset.selected`
+    so neither can forget it. Existing callers see no new cost and no new
+    verdicts.
+  - **A reaction energy is computed only where the equation balances exactly**,
+    every atom including hydrogen plus the total charge, with integer
+    coefficients. Most proposed steps omit a by-product, so most now report
+    `unknown` with the surplus named rather than a number.
+  - **Chemistry the method cannot do is declined.** Molecular oxygen by name
+    and open-shell species by their unpaired-electron count: measured here,
+    GFN2-xTB orders the O2 spin states backwards. Disconnected fragments too.
+
+  The numbers are gas-phase electronic energies at zero kelvin with no
+  solvation and no thermal correction, over four conformers at a pinned seed.
+  They are not enthalpies, not free energies and not stabilities, and no error
+  against experiment is attached because none is established here.
+- `Ruleset.selected`, the single place that decides which rules an entry point
+  runs, and `OPTIONAL_LAYERS`.
 - `Ruleset.by_subject`, and `subject` in the rule manifest.
 - `py.typed`, so the annotations reach consumers.
 - An architecture test enforcing that a layer imports only from layers below
@@ -65,10 +94,11 @@ breaking change for anyone who stored a verdict.
 
 ### Changed
 
-- `RULESET_VERSION` is `valence-ruleset-0.6.0`. The rule manifest gained a
+- `RULESET_VERSION` is `valence-ruleset-0.7.0`. The rule manifest gained a
   `subject` field and the mechanism scope text changed, so its digest moves.
-  No refuting rule was added or removed, so nothing that was consistent
-  becomes refuted and a stored verdict stays interpretable. A claim that
+  Two L4 rules were registered, so the manifest grew and its digest moves.
+  Neither refutes, so nothing that was consistent becomes refuted and a stored
+  verdict stays interpretable. A claim that
   previously had no expressible mechanism may now have one, which is a
   `consistency` and never a proof: any recorded mechanism-coverage count
   taken before this predates the larger library.

@@ -13,6 +13,7 @@ from valence.l2_reactivity import structure as _structure  # noqa: F401  (regist
 from valence.l2_reactivity import transformation as _transformation  # noqa: F401  (L2 rules)
 from valence.l3_mechanism import mixture as _mixture  # noqa: F401  (registers L3 rules)
 from valence.l3_mechanism import search as _search  # noqa: F401  (registers L3 rules)
+from valence.l4_physical.energetics import physical_report
 from valence.l5_learned import conformal as _conformal  # noqa: F401  (registers L5 rules)
 from valence.ruleset import RULES, Rule, Ruleset
 from valence.verdict import Assessment, Coverage, Verdict, adjudicate
@@ -54,7 +55,7 @@ def assess_reaction(
     """
     if not precursors:
         raise ValueError("At least one precursor is required")
-    selected = tuple(r for r in ruleset.ordered() if layers is None or r.layer in set(layers))
+    selected = ruleset.selected(layers)
     payload: dict[str, Any] = {"mapped_reaction": mapped_reaction, **(context or {})}
 
     verdicts: list[Verdict] = []
@@ -105,9 +106,7 @@ def assess_molecule(
     under the scope printed beside that rule; anything else means the encoded
     rules found nothing, which is not evidence that the compound is fine.
     """
-    selected = tuple(
-        r for r in ruleset.by_subject("species") if layers is None or r.layer in set(layers)
-    )
+    selected = ruleset.selected(layers, subject="species")
     payload: dict[str, Any] = dict(context or {})
 
     verdicts: list[Verdict] = []
@@ -150,6 +149,21 @@ def describe_molecule(smiles: str) -> dict[str, Any]:
     load-bearing rather than decorative.
     """
     return descriptor_report(smiles)
+
+
+def compute_physical(smiles: str, **options: Any) -> dict[str, Any]:
+    """Computed physical quantities for one species: energy and frontier gap.
+
+    Named for what it does, because it starts an external quantum chemistry
+    program and takes seconds rather than milliseconds. That cost is why L4
+    does not run in `assess_molecule` unless a caller names the layer.
+
+    Like `describe_molecule` this returns a report and no verdict. Unlike it,
+    the report can say it has nothing: the pinned binary may be absent, the
+    species may be out of the layer's declared scope, or the calculation may
+    fail. All three are stated, and none of them becomes a number.
+    """
+    return physical_report(smiles, **options)
 
 
 def _run_mixture(

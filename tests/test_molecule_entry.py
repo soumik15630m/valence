@@ -14,7 +14,7 @@ import pytest
 
 from valence import assess_molecule, assess_reaction
 from valence.l0_perception.species import ChemistryError
-from valence.ruleset import RULES, SUBJECTS, Rule, Ruleset
+from valence.ruleset import OPTIONAL_LAYERS, RULES, SUBJECTS, Rule, Ruleset
 from valence.verdict import Verdict
 
 # Ordinary, unambiguously real compounds. Nothing encoded may refute these.
@@ -135,7 +135,9 @@ def test_a_reaction_rule_in_the_ruleset_is_never_run():
 
 def test_coverage_counts_only_the_species_rules():
     assessment = assess_molecule(ORDINARY["benzene"])
-    species_rules = RULES.by_subject("species")
+    # What runs unasked, which is the species rules minus the optional layers:
+    # L4 starts a quantum chemistry program and is not billed by default.
+    species_rules = RULES.selected(subject="species")
     assert assessment.coverage.rules_evaluated == len(species_rules)
     assert assessment.coverage.rules_evaluated < len(RULES)
     assert assessment.coverage.layers_run == tuple(sorted({r.layer for r in species_rules}))
@@ -204,3 +206,12 @@ def test_an_unknown_subject_is_refused_at_declaration():
         _fixture_rule("L2.fixture.bad", "molecule", "consistency")
     with pytest.raises(ValueError, match="subject"):
         Ruleset().by_subject("molecule")
+
+
+def test_an_optional_layer_is_a_species_rule_that_does_not_run_unasked():
+    """The gap between the two selections is the optional layers, nothing else."""
+    declared = {rule.id for rule in RULES.by_subject("species")}
+    default = {rule.id for rule in RULES.selected(subject="species")}
+    withheld = declared - default
+    assert withheld
+    assert {RULES.rule(rule_id).layer for rule_id in withheld} <= set(OPTIONAL_LAYERS)

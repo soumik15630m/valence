@@ -22,4 +22,10 @@ jobs:
       - run: python -m ruff check .
       - run: python -m ruff format --check .
       - run: python -m mypy valence
-      - run: python -m pytest -q
+      # L4 needs the pinned xtb. Where the runner's version is not 6.7.1 the
+      # boundary check refuses it and those tests skip, which -rs reports: a
+      # silent skip would let the layer rot unnoticed.
+      - name: install the pinned xtb if this runner has it
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq xtb || true
+      - run: xtb --version || echo "xtb absent; L4 tests will skip"
+      - run: python -m pytest -q -rs

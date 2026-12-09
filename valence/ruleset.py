@@ -27,7 +27,7 @@ from valence.verdict import Verdict, digest
 
 #: Bumping the major version is a breaking change for consumers: adding a
 #: refutation rule can turn a previously consistent claim into a refuted one.
-RULESET_VERSION = "valence-ruleset-0.6.0"
+RULESET_VERSION = "valence-ruleset-0.7.0"
 
 Promotion = Literal["advisory", "mandatory"]
 
@@ -42,6 +42,14 @@ Subject = Literal["reaction", "species", "mixture"]
 SUBJECTS: tuple[str, ...] = ("reaction", "species", "mixture")
 
 LAYERS: tuple[str, ...] = ("L0", "L1", "L2", "L3", "L4", "L5")
+
+#: Layers that do not run unless a caller names them. L4 starts an external
+#: quantum chemistry program: seconds per species rather than milliseconds, a
+#: pinned binary that may be absent, and a conformer search whose shallowness
+#: the caller should have chosen to accept. Evidence that costs that much is
+#: asked for, not billed by default. Naming any layer explicitly overrides
+#: this, so `layers=["L4"]` runs exactly L4.
+OPTIONAL_LAYERS: tuple[str, ...] = ("L4",)
 
 
 @dataclass(frozen=True)
@@ -131,6 +139,23 @@ class Ruleset:
 
     def by_layer(self, layer: str) -> tuple[Rule, ...]:
         return tuple(r for r in self.ordered() if r.layer == layer)
+
+    def selected(
+        self, layers: Sequence[str] | None = None, subject: str | None = None
+    ) -> tuple[Rule, ...]:
+        """The rules an entry point should run.
+
+        The only place the optional-layer rule is applied, so no entry point
+        can forget it and no two can disagree about it.
+        """
+        rules = self.ordered() if subject is None else self.by_subject(subject)
+        if layers is None:
+            return tuple(r for r in rules if r.layer not in OPTIONAL_LAYERS)
+        wanted = set(layers)
+        unknown = wanted - set(LAYERS)
+        if unknown:
+            raise ValueError(f"Unknown layers requested: {sorted(unknown)}")
+        return tuple(r for r in rules if r.layer in wanted)
 
     def by_subject(self, subject: str) -> tuple[Rule, ...]:
         if subject not in SUBJECTS:

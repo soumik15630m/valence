@@ -9,6 +9,7 @@ from valence.engine import (
     assess_molecule,
     assess_reaction,
     assess_route,
+    compute_physical,
     describe_molecule,
 )
 from valence.l2_reactivity.transformation import assess_route_compatibility
@@ -28,5 +29,6 @@ __all__ = [
     "assess_reaction",
     "assess_route",
     "assess_route_compatibility",
+    "compute_physical",
     "describe_molecule",
 ]

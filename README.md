@@ -66,6 +66,25 @@ This is not an `Assessment` and carries no verdict. A descriptor cannot be
 inconsistent with anything, so handing it back in the same envelope as a
 refutation would only invite someone to average the two.
 
+Physical quantities are computed on request, because they are not free:
+
+```python
+from valence import compute_physical
+
+report = compute_physical("CCO")
+report["homo_lumo_gap_ev"]  # 12.888
+report["calculation"]["version"]  # '6.7.1', the pinned xTB
+report["calculation"]["solvation"]  # 'none, gas phase'
+```
+
+Reaction energies come through `assess_reaction(..., layers=["L4"])` and only
+where the equation balances exactly, atom for atom and charge for charge. Most
+proposed steps omit a by-product, so most get `unknown` with the surplus named:
+the difference between two different atom sets is not a reaction energy.
+
+No rule in L4 may refute anything, and a test enforces that. What the layer
+computes sits beside the verdicts and never over them.
+
 ## Why verdict kinds, not scores
 
 Averaging heterogeneous evidence into one plausibility number destroys the

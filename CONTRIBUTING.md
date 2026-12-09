@@ -57,3 +57,23 @@ valence/
 
 Imports run one way only, down that list. L4, the physical layer, is absent on
 purpose; `docs/design.md` records why.
+
+## Running the physical layer's tests
+
+L4 calls an external program. Without it the L4 tests skip, reporting why, and
+the rest of the suite is unaffected:
+
+```
+pytest -rs
+```
+
+To run them, use the pinned image rather than installing xtb on the host:
+
+```
+docker build -f docker/xtb.Dockerfile -t valence-xtb:local .
+docker run --rm -v "$PWD:/valence" -w /valence -e PYTHONPATH=/valence   valence-xtb:local python -m pytest -q
+```
+
+The version in that Dockerfile is the one L4's contract tests were written
+against, and `xtb.require()` refuses any other. Changing it changes every
+energy the layer has reported, so treat it as a measurement change.

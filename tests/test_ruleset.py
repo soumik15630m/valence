@@ -22,6 +22,7 @@ from valence.l2_reactivity.structure import check_isolable
 from valence.l2_reactivity.transformation import check_group_delta, check_selectivity
 from valence.l3_mechanism.mixture import check_mixture
 from valence.l3_mechanism.search import check_mechanism
+from valence.l4_physical.energetics import check_frontier_gap, check_reaction_energy
 from valence.l5_learned.conformal import check_conformal
 from valence.ruleset import (
     MAX_FALSE_REFUTATION,
@@ -54,6 +55,11 @@ EXERCISE = {
     "L3.mechanism.elementary_path": lambda: check_mechanism("CCOc1ccccc1", ("Oc1ccccc1", "CCBr")),
     "L3.mixture.reactive_pair": lambda: check_mixture(["CO", "CCBr"]),
     "L5.conformal.feasibility": lambda: check_conformal("CCO", ("CC",)),
+    # L4 reaches an external program, so these are the cheapest calls that
+    # still produce a verdict: an unbalanced equation is declined before any
+    # calculation starts, and a two-atom species is the smallest real one.
+    "L4.energetics.reaction_energy": lambda: check_reaction_energy("CCOC(C)=O", ("CCO", "CC(=O)O")),
+    "L4.stability.frontier_gap": lambda: check_frontier_gap("CO", ()),
 }
 
 

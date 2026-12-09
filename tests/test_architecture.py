@@ -29,9 +29,10 @@ TIER: dict[str, int] = {
     "l1_conservation": 3,
     "l2_reactivity": 4,
     "l3_mechanism": 5,
-    "l5_learned": 6,
-    "engine": 7,
-    "__init__": 8,
+    "l4_physical": 6,
+    "l5_learned": 7,
+    "engine": 8,
+    "__init__": 9,
 }
 
 LAYER_PACKAGES = (
@@ -40,6 +41,7 @@ LAYER_PACKAGES = (
     "l1_conservation",
     "l2_reactivity",
     "l3_mechanism",
+    "l4_physical",
     "l5_learned",
 )
 
@@ -56,6 +58,7 @@ PUBLIC_API = {
     "assess_reaction",
     "assess_route",
     "assess_route_compatibility",
+    "compute_physical",
     "describe_molecule",
 }
 

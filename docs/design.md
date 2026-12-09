@@ -61,6 +61,7 @@ that makes it safe.
 
 ```
  L5  learned judgement   conformal prediction over a named calibration set
+ L4  physical            geometry and GFN2-xTB energies; runs only when asked
  L3  mechanism           elementary steps, budgeted mechanism search
  L2  reactivity          groups, isolability, selectivity obligations
  L1  conservation        element sourcing, closure, redox, charge, atom maps
@@ -226,8 +227,8 @@ the same reason.
 
 Deliberately absent: anything requiring a conformer, a force field or a
 barrier, and anything fitted whose error is not established on a named set.
-Stability is the obvious gap and it is an L4 question; see what is deliberately
-absent, below.
+Stability is the obvious gap. L4 now computes a frontier orbital gap, which is
+not a stability either; the physical layer section says what it is and is not.
 
 ## Mixtures
 
@@ -251,7 +252,7 @@ treats it, because the encoded steps are written with an anionic nucleophile -
 the pair and the step are named.
 
 The verdict is `unknown`. Concentration, solvent, temperature and time are not
-supplied, and no barrier is computed because L4 is absent, so a pairing is an
+supplied, and no barrier is computed, so a pairing is an
 open question about the mixture and not a finding that it reacts. The rule's
 `emits` excludes `refutation` and a test asserts it, on the same basis as the
 mechanism search: a library that is incomplete by construction must not be
@@ -332,13 +333,16 @@ record keeps what was removed visible.
 
 ## What is deliberately absent
 
-**L4, the physical layer.** Barriers need semiempirical or higher theory; xTB is
-not a dependency here. Force-field energies are not comparable across different
-bonding, so they cannot give reaction thermodynamics. The one thing RDKit can do
-unaided - 3D embedding - was measured and rejected: it correctly fails on an
-anti-Bredt bicycloheptene, but it also fails on [1.1.1]propellane, which is a
-real synthesised compound. A check that refutes real chemistry is worse than no
-check, so nothing ships here.
+**Barriers.** L4 now exists and computes energies, but no barrier: a transition
+state needs a saddle-point search, and nothing here does one. "Will this
+reaction go" is still unanswered, and a reaction energy is not an answer to it.
+
+**Refutation from a computed geometry.** Still rejected, and this is why L4
+refutes nothing. The one thing RDKit can do unaided - 3D embedding - was
+measured: it correctly fails on an anti-Bredt bicycloheptene, and it also fails
+on [1.1.1]propellane, which is a real synthesised compound. A check that
+refutes real chemistry is worse than no check. Embedding failure is therefore
+`unknown` in L4, never a finding.
 
 **Reagent and condition reasoning.** No conditions are supplied to the engine.
 
@@ -418,6 +422,75 @@ a separate recorded act and the owner's decision, and the two reference sets do
 not agree on what they measure - expert-labelled plausibility is the quantity
 `MAX_FALSE_REFUTATION` was derived from, and reported-reaction agreement is not
 the same thing.
+
+## The physical layer
+
+L4 was absent from this project on purpose and is now present, which is a
+scope decision the owner made rather than one the code grew into. What the
+decision bought, and what it deliberately did not, is worth writing down.
+
+**One external program, pinned, checked at the boundary.** GFN2-xTB through the
+`xtb` command line, version 6.7.1 from Debian trixie rather than an upstream
+tarball, because a distribution package is pinnable and carries its own
+provenance. The version is verified on every run: an energy from a different
+xTB is a different measurement. `valence.l4_physical.xtb` is the only module in
+the project that starts a process, so timeouts, scratch files and version drift
+are one module's problem.
+
+**Nothing in L4 refutes anything, and a test enforces it.** The rejected
+alternative is recorded under what is deliberately absent: a refutation from a
+computed geometry kills [1.1.1]propellane, a real compound. So L4 emits
+`estimate`, `unknown` and `error`, and what it computes sits beside the
+verdicts rather than over them. This is also the shape the owner asked for - a
+number next to the findings, never able to overrule one.
+
+**It does not run unless asked.** `OPTIONAL_LAYERS` holds L4, and both entry
+points select through one method so neither can forget it. Evidence that costs
+seconds per species and needs an external binary is requested, not billed.
+
+**An energy means nothing unless the atoms match.** Two total energies may be
+subtracted only for the same atoms in the same charge state. The difference
+between C2H6O and C2H4O is not a reaction energy, it is the energy of a
+hydrogen molecule nobody mentioned. So `balanced_stoichiometry` solves for
+integer coefficients over every atom including hydrogen, plus a charge row, and
+declines otherwise with the surplus named. This is stricter than L1's closure,
+which works over skeleton elements because it is answering a different question.
+Retrosynthesis proposals routinely omit by-products, so the honest consequence
+is that **most proposed steps have no computable reaction energy**. An energy
+printed for an unbalanced equation is not a weak result; it is a wrong one.
+
+**What the numbers are not.** Gas-phase electronic energies at zero kelvin: no
+zero-point, thermal or entropic correction and no solvent, so not an enthalpy
+and not a free energy. Conformer-set energies: the lowest of four ETKDGv3
+conformers at a pinned seed, which is not a global minimum. And no error bar
+against experiment, because none is established at this boundary - GFN2-xTB has
+published benchmark accuracies and none of them was measured here. The
+convergence thresholds the program met are recorded instead, and those are a
+precision, not an accuracy. For scale: the balanced combustion of hydrogen
+comes out at -706 kJ/mol where the experimental enthalpy is -484.
+
+**A frontier gap is not a stability.** It is reported because it is the one
+cheap quantity that tracks kinetic persistence qualitatively within a series of
+like compounds. No threshold is encoded and none is implied. The series test in
+the suite is the honest use: conjugation narrows the gap monotonically from
+ethene to octatetraene, which the polyene spectra established long ago.
+
+**Chemistry this method cannot do is declined, not answered.** Measured at the
+boundary rather than assumed: GFN2-xTB places singlet O2 6.9 kJ/mol *below* the
+triplet, where experiment has the triplet lower by about 1 eV. It is a
+closed-shell single-determinant parameterisation. So molecular oxygen is
+excluded by name and open-shell species are excluded by their unpaired-electron
+count, both as `unknown`. Disconnected fragments are declined too: the
+interaction energy of a pair at whatever separation the embedder chose is an
+artefact, not a property of the compound.
+
+**Determinism.** One OpenMP thread, because a reduction over more threads sums
+in a different order; a pinned embedding seed, because an unseeded conformer
+search returns a different energy every call; and a fresh temporary directory
+per run, because xtb writes `xtbrestart` into the working directory and reads
+it back, which makes two runs in one directory silently dependent. Repeats are
+bit-identical on one machine. Across machines and versions they are not
+promised to be, the same caveat the rest of the project carries.
 
 ## Boundary and provenance
 
