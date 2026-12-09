@@ -4,17 +4,32 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "valence-chem"
-version = "0.1.0"
+version = "0.2.0"
 description = "A chemistry reasoning engine that refutes reaction claims and reports what it cannot decide"
+readme = "README.md"
 license = "Apache-2.0"
+license-files = ["LICENSE"]
 requires-python = ">=3.11"
 dependencies = ["rdkit"]
+keywords = ["chemistry", "cheminformatics", "reasoning", "retrosynthesis", "rdkit"]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Intended Audience :: Science/Research",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Topic :: Scientific/Engineering :: Chemistry",
+    "Typing :: Typed",
+]
 
 [project.optional-dependencies]
 dev = ["pytest", "ruff", "mypy", "hypothesis"]
 
 [tool.setuptools.packages.find]
 include = ["valence*"]
+
+[tool.setuptools.package-data]
+valence = ["py.typed"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
