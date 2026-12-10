@@ -118,41 +118,51 @@ The directories are the layers, and imports run one way only, down this list.
 valence/
   verdict.py          the boundary; the only compatibility obligation
   ruleset.py          rule registry and the promotion gate
+  promotions.py       the recorded promotions, applied through the gate
   engine.py           orchestration
   numeric/            exact arithmetic, no chemistry in it
+  evaluation/         the measurement runs promotions.py reads
   l0_perception/      identity, composition, tautomer and resonance ensemble
   l1_conservation/    element sourcing, closure, redox, charge, atom maps
   l2_reactivity/      isolability, groups, selectivity obligations
   l3_mechanism/       elementary steps and the budgeted search
+  l4_physical/        GFN2-xTB energies and frontier gaps, off by default
   l5_learned/         conformal prediction
 ```
 
-L4, the physical layer, is absent on purpose. `docs/design.md` records why, and
-what was measured and rejected.
+L4 is optional and does not run unless a caller names it: it starts an external
+quantum chemistry program, and nothing in it can refute anything.
 
 ## Status
 
-Implemented and tested: L0 perception and species, L1 conservation, L2
-isolability and selectivity, L3 mechanism search, L5 conformal prediction, the
-verdict algebra, the rule registry and its promotion gate.
+Implemented and tested: L0 perception, species and descriptors, L1
+conservation, L2 isolability and selectivity, L3 mechanism search and the
+mixture entry point, L4 physical estimates, L5 conformal prediction, the verdict
+algebra, the rule registry and its promotion gate.
 
-Every refuting rule is `advisory` until it has been measured on a named
-reference set and shown not to raise the false-refutation rate. The gate reads a
-one-sided upper confidence bound rather than the observed rate, so a clean run
-on a small sample is not mistaken for a guarantee.
+A refuting rule is `advisory` until it has been measured on a named reference
+set and shown not to raise the false-refutation rate. The gate reads a one-sided
+upper confidence bound rather than the observed rate, so a clean run on a small
+sample is not mistaken for a guarantee: 748 clean samples are needed to clear
+the 0.004 ceiling.
 
-Measured on 406 expert-plausible proposals, the two rules that reach a consumer
-caused 0 false refutations. That bounds their rate at 0.0074 with 95%
-confidence, which does not clear the 0.004 ceiling: 748 clean samples are
-needed, and 406 can never supply them.
+Two rules are now `mandatory`. On 5,000 reactions reported in patents,
+`L1.balance.deficit` refutes 0 and `L2.structure.isolable` refutes 1, bounding
+their rates at 0.00060 and 0.00095. The run is shipped at
+`valence/evaluation/false-refutation-2026-12-09.json` and `valence.promotions`
+reads its counts at import, recomputing the bound rather than trusting the one
+recorded there; a count the evidence does not support fails the import. Each
+refutation those rules emit carries the bound and names the set.
 
-Measured again on 5,000 reactions reported in patents, they refute 0 and 1,
-bounding their rates at 0.00060 and 0.00095. Both clear the ceiling on that
-set, and the one refutation is a corpus row whose precursor cannot exist.
-Nothing is mandatory: promotion is a separate recorded act, and agreement with
-reported reactions is not the quantity the ceiling was derived from.
+Two limits on that, stated rather than smoothed over. The reference set is
+reported chemistry, not the 406 expert-plausible proposals the ceiling was
+derived from, and agreement with reported reactions is a weaker claim than
+leaving good proposals alone; the expert partition is too small to license a
+promotion at all. And `mandatory` means a consumer *may* treat the refutation as
+decisive. It changes nothing inside this engine, where a refutation was already
+a refutation, and nothing downstream unless a consumer chooses to read it.
 
-That measurement is also what found the worst defect this engine has shipped:
+That same measurement is what found the worst defect this engine has shipped:
 the anti-Bredt rule was refuting steroid enones. `docs/design.md` records it.
 
 ## License

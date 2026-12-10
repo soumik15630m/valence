@@ -29,7 +29,10 @@ dev = ["pytest", "ruff", "mypy", "hypothesis"]
 include = ["valence*"]
 
 [tool.setuptools.package-data]
-valence = ["py.typed"]
+# The measurement is not documentation: `valence.promotions` reads it at import
+# to decide whether a rule may refute decisively, so a wheel without it does
+# not import.
+valence = ["py.typed", "evaluation/*.json"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

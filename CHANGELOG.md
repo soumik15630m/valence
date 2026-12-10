@@ -66,6 +66,11 @@ breaking change for anyone who stored a verdict.
 - `Ruleset.selected`, the single place that decides which rules an entry point
   runs, and `OPTIONAL_LAYERS`.
 - `Ruleset.by_subject`, and `subject` in the rule manifest.
+- `valence.promotions`, the recorded act of promoting a rule to mandatory, and
+  `valence/evaluation/false-refutation-2026-12-09.json`, the measurement run it
+  reads. The counts are read rather than transcribed and the bound is
+  recomputed by the gate on every import, so a count the evidence does not
+  support fails the import instead of producing a confident rule.
 - `py.typed`, so the annotations reach consumers.
 - An architecture test enforcing that a layer imports only from layers below
   it, that `valence.verdict` depends on nothing, and that the public surface is
@@ -112,7 +117,24 @@ breaking change for anyone who stored a verdict.
 
 ### Changed
 
-- `RULESET_VERSION` is `valence-ruleset-0.7.0`. The rule manifest gained a
+- **Two rules are now `mandatory`:** `L1.balance.deficit` and
+  `L2.structure.isolable`, promoted on 5,000 reactions reported in patents,
+  where they refute 0 and 1 for 95% upper bounds of 0.00060 and 0.00095 against
+  a 0.004 ceiling. Each refutation they emit now carries that bound and names
+  the reference set; an advisory rule's refutation carries neither.
+
+  What this does not change: nothing inside the engine. Adjudication never reads
+  the promotion state, a refutation was already a refutation, and
+  `chemical_feasibility` is still permanently `unresolved`. It does not reach
+  ChemLab's structural verification either, which has its own separate notion of
+  a mandatory check. `mandatory` means a consumer *may* treat the refutation as
+  decisive, on measured grounds, if it chooses to.
+
+  The limitation travels with the claim: both promotions rest on reported
+  chemistry, not on the expert-labelled plausibility the 0.004 ceiling was
+  derived from, and that partition is too small - 406 rows against the 748 the
+  gate needs - to license a promotion at all.
+- `RULESET_VERSION` is `valence-ruleset-0.8.0`. The rule manifest gained a
   `subject` field and the mechanism scope text changed, so its digest moves.
   Two L4 rules were registered, so the manifest grew and its digest moves.
   Neither refutes, so nothing that was consistent becomes refuted and a stored
@@ -138,7 +160,8 @@ breaking change for anyone who stored a verdict.
 
 ### Unchanged
 
-- `BOUNDARY_VERSION` is still `valence-verdict-v1`.
-- No rule was promoted. Every refuting rule remains advisory, including the two
-  that now clear the false-refutation ceiling on reported reactions. Promotion
-  is a separate recorded act.
+- `BOUNDARY_VERSION` is still `valence-verdict-v1`. A promoted rule fills
+  `error_rate` and `reference_set`, which were already in the verdict envelope
+  and were previously always null.
+- Every refuting rule other than those two remains advisory. Promotion is per
+  rule and per measurement, never a sweep.

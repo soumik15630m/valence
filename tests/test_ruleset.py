@@ -80,11 +80,28 @@ def test_every_rule_carries_a_citation_and_a_scope():
         assert len(entry.scope) > 40, f"{entry.id} scope is too thin to be meaningful"
 
 
-def test_no_refuting_rule_is_mandatory_before_measurement():
+def test_no_refuting_rule_is_mandatory_without_a_measurement_that_licenses_it():
+    """Two rules are mandatory now. The invariant is what made them so.
+
+    This test used to assert that none was, which was true until the false
+    refutation rate of these two was measured. What it was really protecting -
+    that nobody can declare a rule decisive without evidence - is asserted
+    directly here instead, and now covers the rules that passed.
+    """
     for entry in RULES.ordered():
-        if "refutation" in entry.emits:
-            assert entry.promotion == "advisory", entry.id
+        if "refutation" not in entry.emits:
+            continue
+        if entry.promotion == "advisory":
             assert entry.error_rate is None, entry.id
+            assert entry.sample is None, entry.id
+            continue
+        assert entry.promotion == "mandatory", entry.id
+        assert entry.sample is not None and entry.false_refutations is not None, entry.id
+        assert entry.reference_set and entry.reference_set.strip(), entry.id
+        assert entry.error_rate == false_refutation_bound(
+            entry.false_refutations, entry.sample, confidence=entry.confidence
+        ), entry.id
+        assert entry.error_rate <= MAX_FALSE_REFUTATION, entry.id
 
 
 def test_evaluation_order_is_deterministic():

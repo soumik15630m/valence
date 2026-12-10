@@ -43,19 +43,24 @@ finding is scoped to what is decidable without them. Implemented; see "Mixtures"
 
 **3. ChemLab proposes, Valence validates, a separate system judges.** Valence
 is not in ChemLab's search loop. It does not prune candidates and it does not
-rank them. This matters beyond architecture: every refuting rule here is
-advisory and the promotion gate is unmet, so a Valence refutation is not
-entitled to remove a candidate from anyone's search. Judgement - deciding what
-to do about a refutation - belongs to a third component that can be argued with
-separately.
+rank them. Two rules now being mandatory does not soften this: a measured
+false-refutation rate says a refutation is worth acting on, not that Valence
+gets to act on it. Judgement - deciding what to do about a refutation - belongs
+to a third component that can be argued with separately, and ChemLab's
+verification has its own notion of a mandatory check that does not consult this
+one.
 
 **4. Finished means all four open items.** A direct molecule entry point,
 wider rule and mechanism coverage, a reference set large enough to promote
 rules, and the physical layer. The target is a chemistry rulebook that answers
 for a molecule, for a proposed reaction and for a mixture.
 
-Implemented since: the molecule entry point, and the rule `subject` declaration
-that makes it safe.
+Implemented since: the molecule entry point and the rule `subject` declaration
+that makes it safe, the mixture entry point, the descriptor report, and L4.
+
+Still open: a reference set large enough to promote rules on the quantity the
+ceiling was derived from. Two rules were promoted on reported chemistry instead,
+which is a weaker claim and is recorded as one.
 
 ## Layers
 
@@ -377,9 +382,10 @@ refutes real chemistry is worse than no check. Embedding failure is therefore
 
 **Reagent and condition reasoning.** No conditions are supplied to the engine.
 
-**Mandatory rules.** Every refuting rule is `advisory`. Two of them now clear
-the ceiling on reported reactions, and they are still advisory, because
-promotion is the owner's decision and not a consequence of a measurement.
+**Mandatory rules.** Two rules are mandatory, promoted on the owner's decision
+once they cleared the ceiling on reported reactions. Every other refuting rule
+is advisory. The act is recorded in `valence/promotions.py`; what it does and
+does not mean is at the end of this section.
 
 Promotion needs a false-refutation rate on a named reference set below
 `MAX_FALSE_REFUTATION` (0.004, from ChemLab's measured 2/500 contradiction cost
@@ -394,8 +400,8 @@ excluded):
 
 | Rule | False refutations | 95% upper bound | Verdict |
 | --- | ---: | ---: | --- |
-| `L1.balance.deficit` | 0 / 406 | 0.0074 | stays advisory |
-| `L2.structure.isolable` | 0 / 406 | 0.0074 | stays advisory |
+| `L1.balance.deficit` | 0 / 406 | 0.0074 | does not clear |
+| `L2.structure.isolable` | 0 / 406 | 0.0074 | does not clear |
 
 Neither clears 0.004, and no amount of further rule work changes that: it takes
 `required_clean_sample(0.004)` = **748** consecutive clean plausible samples
@@ -448,11 +454,45 @@ finding. The rule is right and the corpus row is wrong. The bound above keeps
 counting it anyway, because a measurement that discounts its own inconvenient
 rows is not a measurement.
 
-Both rules now clear the ceiling on this set. Neither is promoted: promotion is
-a separate recorded act and the owner's decision, and the two reference sets do
-not agree on what they measure - expert-labelled plausibility is the quantity
-`MAX_FALSE_REFUTATION` was derived from, and reported-reaction agreement is not
-the same thing.
+### Promoting the two, and what that is worth
+
+Both rules clear the ceiling on this set, and on 2026-12-10 the owner promoted
+them. The recommendation at the time was not to: the two reference sets do not
+measure the same quantity - expert-labelled plausibility is what
+`MAX_FALSE_REFUTATION` was derived from, and reported-reaction agreement is a
+weaker claim - and the expert partition can never license a promotion at 406
+rows. The decision was taken anyway, which is the owner's to take. The
+disagreement is recorded here rather than resolved by paraphrase.
+
+So the limitation travels with the claim:
+
+> Both promotions rest on 5,000 reactions reported in patents. Neither rests on
+> expert-labelled plausibility, which is the quantity the ceiling was derived
+> from and which no available set is large enough to measure.
+
+**How it is recorded.** `valence/promotions.py` names the rules and calls
+`Ruleset.promote`, which recomputes the Clopper-Pearson bound from the counts on
+every import and raises if it does not clear the ceiling. The counts are read
+from the shipped run at `valence/evaluation/false-refutation-2026-12-09.json`
+rather than transcribed, so there is no second copy of the numbers to drift, and
+the bound that run recorded is deliberately ignored and recomputed. The
+alternative - `promotion="mandatory"` on the rule declaration with a
+hand-written `error_rate` - would let a number nobody measured license a
+decisive refutation. Editing a count to something the evidence does not support
+does not produce an optimistic rule; it produces a package that will not import.
+
+**What promotion changes.** Every refutation a promoted rule emits now carries
+its bound and names its reference set, so a consumer reading a finding has the
+measurement in hand rather than in a manifest it may never load. An advisory
+rule's refutation carries neither, which is how it stays visibly advisory.
+
+**What it does not change.** Nothing inside this engine. The verdict algebra is
+untouched, adjudication never reads the promotion state, a refutation was
+already a refutation, and `chemical_feasibility` is still permanently
+`unresolved`. Nor does it reach ChemLab's structural verification, which has its
+own separate notion of a mandatory check and does not consult this one.
+`mandatory` here means only that a consumer *may* treat the refutation as
+decisive, on measured grounds, if it chooses to.
 
 ## The physical layer
 

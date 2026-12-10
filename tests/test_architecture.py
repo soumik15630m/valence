@@ -31,8 +31,9 @@ TIER: dict[str, int] = {
     "l3_mechanism": 5,
     "l4_physical": 6,
     "l5_learned": 7,
-    "engine": 8,
-    "__init__": 9,
+    "promotions": 8,
+    "engine": 9,
+    "__init__": 10,
 }
 
 LAYER_PACKAGES = (

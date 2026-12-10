@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Sequence
+from dataclasses import replace
 from typing import Any
 
 from valence.l0_perception.descriptors import descriptor_report
@@ -15,8 +16,29 @@ from valence.l3_mechanism import mixture as _mixture  # noqa: F401  (registers L
 from valence.l3_mechanism import search as _search  # noqa: F401  (registers L3 rules)
 from valence.l4_physical.energetics import physical_report
 from valence.l5_learned import conformal as _conformal  # noqa: F401  (registers L5 rules)
+from valence.promotions import PROMOTED as _PROMOTED  # noqa: F401  (applies promotions)
 from valence.ruleset import RULES, Rule, Ruleset
 from valence.verdict import Assessment, Coverage, Verdict, adjudicate
+
+
+def _attribute(rule: Rule, verdicts: tuple[Verdict, ...]) -> tuple[Verdict, ...]:
+    """Stamp each refutation with the measurement that licensed it.
+
+    A rule may be treated as decisive only because its false-refutation rate
+    was measured, so the bound and the reference set travel with the finding
+    rather than sitting in a manifest the reader may not have. Only refutations
+    are stamped: a false-refutation rate says nothing about a consistency or an
+    estimate. A rule with no measurement stamps nothing, which is how an
+    advisory refutation stays visibly advisory.
+    """
+    if rule.error_rate is None or rule.reference_set is None:
+        return verdicts
+    return tuple(
+        replace(verdict, error_rate=rule.error_rate, reference_set=rule.reference_set)
+        if verdict.kind == "refutation" and verdict.error_rate is None
+        else verdict
+        for verdict in verdicts
+    )
 
 
 def _run(
@@ -28,7 +50,7 @@ def _run(
     if rule.subject == "mixture":
         raise ValueError(f"Rule {rule.id} takes a mixture; _run_mixture calls it")
     try:
-        return tuple(rule.check(product, precursors, **context))
+        return _attribute(rule, tuple(rule.check(product, precursors, **context)))
     except Exception as exc:
         # A rule that crashes produces an error, which can never become
         # positive evidence and never silently disappears.
@@ -180,7 +202,7 @@ def _run_mixture(
     if rule.subject != "mixture":
         raise ValueError(f"Rule {rule.id} does not take a mixture; _run calls it")
     try:
-        return tuple(rule.check(components, **context))
+        return _attribute(rule, tuple(rule.check(components, **context)))
     except Exception as exc:
         return (
             Verdict(

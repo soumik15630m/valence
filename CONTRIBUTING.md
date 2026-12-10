@@ -29,7 +29,11 @@ suite fails on it. Every rule needs:
 
 A rule ships `advisory`. Promotion to `mandatory` is a separate recorded act
 that needs a measured false-refutation rate on a named reference set, read as a
-one-sided upper confidence bound rather than the observed rate.
+one-sided upper confidence bound rather than the observed rate. Promote by
+adding the rule to `valence/promotions.py` with its run under
+`valence/evaluation/`, never by declaring `promotion="mandatory"` on the rule:
+the gate recomputes the bound at import, so a count the evidence does not
+support must fail the import rather than ship a confident rule.
 
 ## Things that will be sent back
 
