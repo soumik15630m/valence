@@ -262,6 +262,37 @@ Two limits are printed in the scope rather than left implicit. The absence of
 a pairing is not a finding that a mixture is inert, and only pairs of distinct
 components are examined, so one component reacting with itself is out of scope.
 
+### A subject is a call convention, and getting it wrong was silent
+
+Adding a third subject broke `assess_reaction` for four commits, and the way it
+broke is worth recording because the shape recurs.
+
+A rule's subject fixes how it is called: a reaction or species rule takes a
+product and its precursors, a mixture rule takes a list of components.
+`assess_reaction` ran every rule in the ruleset, so from the day
+`L3.mixture.reactive_pair` was registered it was being handed a product and a
+precursor list. The `TypeError` was caught by the engine's rule-crash handler
+and recorded as an `error` verdict, and `error` outranks `consistent` in
+adjudication. So **every clean reaction came back `error`** - not from a
+chemical finding but from a calling mistake, wearing the costume of one.
+
+Three things had to be true for that to stay invisible. The handler that turns a
+crash into an `error` verdict is right for a rule that fails on its data and
+wrong for the engine calling a rule it cannot call, and it did not distinguish
+the two. The rule list looked correct, because the rule really is in the
+ruleset. And the tests asserted which rules ran and that bad claims were
+refuted, but never that a clean claim reached `consistent`.
+
+The fix puts the decision in one place and makes the mistake loud.
+`Ruleset.selected` requires the caller to name the subjects it can call - there
+is no default, because the convenient default is the bug - and all three entry
+points go through it, which also means `assess_mixture` stopped running the
+optional L4 layer it had been billing xTB for by default. `_run` and
+`_run_mixture` raise on a subject they cannot call rather than recording it,
+because a defect in this file is not evidence about chemistry. And the tests
+now assert the outcome of a clean claim at every entry point, which is the
+assertion whose absence let this ship.
+
 ## L2: structural plausibility, and named open questions
 
 The finding a chemist most wants - "those conditions would destroy that group" -

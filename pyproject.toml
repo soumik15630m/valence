@@ -38,6 +38,8 @@ pythonpath = ["."]
 [tool.ruff]
 target-version = "py311"
 line-length = 100
+# Scratch: one-shot mutation and measurement runs, not shipped and not tracked.
+extend-exclude = ["var"]
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "B", "UP"]

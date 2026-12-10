@@ -8,5 +8,8 @@ build/
 dist/
 *.egg-info/
 
+# Local scratch: one-shot measurement and mutation runs.
+/var/
+
 /AGENTS.md
 /houserules.md

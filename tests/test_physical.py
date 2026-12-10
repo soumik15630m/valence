@@ -40,7 +40,7 @@ from valence.l4_physical.geometry import (
     PhysicalScopeError,
     conformers,
 )
-from valence.ruleset import OPTIONAL_LAYERS, RULES
+from valence.ruleset import OPTIONAL_LAYERS, RULES, SUBJECTS
 
 needs_xtb = pytest.mark.skipif(
     not xtb.available(), reason=f"xtb {xtb.PINNED_VERSION} is not installed"
@@ -264,9 +264,9 @@ def test_l4_is_declared_optional():
 
 
 def test_no_l4_rule_runs_unless_the_layer_is_named():
-    assert not any(rule.layer == "L4" for rule in RULES.selected())
-    assert not any(rule.layer == "L4" for rule in RULES.selected(subject="species"))
-    named = RULES.selected(["L4"])
+    for subjects in (("reaction",), ("species",), ("reaction", "species", "mixture")):
+        assert not any(r.layer == "L4" for r in RULES.selected(subjects=subjects))
+    named = RULES.selected(["L4"], subjects=SUBJECTS)
     assert {rule.id for rule in named} == {
         "L4.energetics.reaction_energy",
         "L4.stability.frontier_gap",
@@ -275,7 +275,7 @@ def test_no_l4_rule_runs_unless_the_layer_is_named():
 
 def test_naming_an_unknown_layer_is_refused_rather_than_silently_empty():
     with pytest.raises(ValueError, match="Unknown layers"):
-        RULES.selected(["L9"])
+        RULES.selected(["L9"], subjects=("species",))
 
 
 def test_no_l4_rule_may_refute():

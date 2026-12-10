@@ -48,8 +48,8 @@ breaking change for anyone who stored a verdict.
   - **No rule in L4 refutes anything**, and a test asserts it. A refutation
     from a computed geometry kills [1.1.1]propellane, a real compound.
   - **L4 does not run unless a caller names the layer.** `OPTIONAL_LAYERS` is
-    the new concept, and both entry points select through `Ruleset.selected`
-    so neither can forget it. Existing callers see no new cost and no new
+    the new concept, and every entry point selects through `Ruleset.selected`
+    so none can forget it. Existing callers see no new cost and no new
     verdicts.
   - **A reaction energy is computed only where the equation balances exactly**,
     every atom including hydrogen plus the total charge, with integer
@@ -73,6 +73,24 @@ breaking change for anyone who stored a verdict.
 
 ### Fixed
 
+- **`assess_reaction` returned `error` for every clean reaction.** It ran every
+  rule in the ruleset, so from the moment `L3.mixture.reactive_pair` was
+  registered it was calling a mixture rule by the reaction convention. The
+  `TypeError` was caught and recorded as an `error` verdict, and `error`
+  outranks `consistent`, so a balanced, sourced, unrefuted reaction adjudicated
+  to `error` with no chemical finding behind it. Anyone who recorded a Valence
+  outcome for a reaction between the mixture entry point landing and this fix
+  should recheck it: refutations were unaffected, but `consistent` was
+  unreachable.
+- `assess_mixture` selected its own rules instead of going through
+  `Ruleset.selected`, so it ran the optional L4 layer by default and started
+  xTB on every component. It now selects like the others and L4 stays off
+  unless asked for.
+- `Ruleset.selected` no longer defaults to every subject: a caller must name the
+  subjects it can call, since the convenient default was the defect above.
+  `_run` and `_run_mixture` now raise on a subject they cannot call rather than
+  recording it as an `error`, because a calling mistake in the engine is not
+  evidence about chemistry.
 - `L2.structure.isolable` no longer refutes fused and spiro alkenes as
   anti-Bredt. Its bridgehead test was "a carbon in two rings with three ring
   bonds", which is equally true of a ring-fusion carbon, so steroid enones and

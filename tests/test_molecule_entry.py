@@ -137,7 +137,7 @@ def test_coverage_counts_only_the_species_rules():
     assessment = assess_molecule(ORDINARY["benzene"])
     # What runs unasked, which is the species rules minus the optional layers:
     # L4 starts a quantum chemistry program and is not billed by default.
-    species_rules = RULES.selected(subject="species")
+    species_rules = RULES.selected(subjects=("species",))
     assert assessment.coverage.rules_evaluated == len(species_rules)
     assert assessment.coverage.rules_evaluated < len(RULES)
     assert assessment.coverage.layers_run == tuple(sorted({r.layer for r in species_rules}))
@@ -211,7 +211,7 @@ def test_an_unknown_subject_is_refused_at_declaration():
 def test_an_optional_layer_is_a_species_rule_that_does_not_run_unasked():
     """The gap between the two selections is the optional layers, nothing else."""
     declared = {rule.id for rule in RULES.by_subject("species")}
-    default = {rule.id for rule in RULES.selected(subject="species")}
+    default = {rule.id for rule in RULES.selected(subjects=("species",))}
     withheld = declared - default
     assert withheld
     assert {RULES.rule(rule_id).layer for rule_id in withheld} <= set(OPTIONAL_LAYERS)

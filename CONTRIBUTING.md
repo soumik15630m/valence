@@ -20,7 +20,8 @@ CI runs exactly these on 3.11, 3.12 and 3.13.
 A rule with no test proving it fires is dead code; `audit` asserts this and the
 suite fails on it. Every rule needs:
 
-- an id, a layer and a declared `subject`, `reaction` or `species`;
+- an id, a layer and a declared `subject`: `reaction`, `species` or `mixture`.
+  The subject is the call convention, so getting it wrong is not cosmetic;
 - a citation, and a scope statement saying what the finding does **not** claim;
 - an `emits` declaration listing the verdict kinds it can produce;
 - a test that it fires on chemistry that cannot happen, and a test that it stays

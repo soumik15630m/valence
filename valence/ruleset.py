@@ -141,14 +141,23 @@ class Ruleset:
         return tuple(r for r in self.ordered() if r.layer == layer)
 
     def selected(
-        self, layers: Sequence[str] | None = None, subject: str | None = None
+        self,
+        layers: Sequence[str] | None = None,
+        subjects: Sequence[str] | None = None,
     ) -> tuple[Rule, ...]:
         """The rules an entry point should run.
 
-        The only place the optional-layer rule is applied, so no entry point
-        can forget it and no two can disagree about it.
+        Every entry point goes through here. `subjects` is required rather than
+        defaulted because a rule's subject fixes its call convention, and an
+        entry point that runs a subject it cannot call turns the mismatch into
+        an `error` verdict that outranks a genuine consistency.
         """
-        rules = self.ordered() if subject is None else self.by_subject(subject)
+        if subjects is None:
+            raise ValueError("An entry point must name the subjects it can call")
+        unknown_subjects = set(subjects) - set(SUBJECTS)
+        if unknown_subjects:
+            raise ValueError(f"Unknown rule subjects requested: {sorted(unknown_subjects)}")
+        rules = tuple(r for r in self.ordered() if r.subject in set(subjects))
         if layers is None:
             return tuple(r for r in rules if r.layer not in OPTIONAL_LAYERS)
         wanted = set(layers)

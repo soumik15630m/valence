@@ -18,7 +18,7 @@ import pytest
 from valence import assess_mixture
 from valence.l0_perception.species import ChemistryError
 from valence.l3_mechanism.mixture import check_mixture, protonation_states, reactive_pairs
-from valence.ruleset import RULES
+from valence.ruleset import OPTIONAL_LAYERS, RULES
 
 METHANOL = "CO"
 METHOXIDE = "C[O-]"
@@ -149,8 +149,11 @@ def test_an_unperceivable_component_is_an_error_and_never_a_pass():
 
 def test_coverage_counts_the_species_and_mixture_rules_that_ran():
     assessment = assess_mixture([METHANOL, BROMOETHANE])
-    expected = len(RULES.by_subject("species")) + len(RULES.by_subject("mixture"))
-    assert assessment.coverage.rules_evaluated == expected
+    expected = RULES.selected(subjects=("species", "mixture"))
+    assert assessment.coverage.rules_evaluated == len(expected)
+    # Through `selected`, so an optional layer is excluded here as everywhere
+    # else; counting `by_subject` would have reported rules that did not run.
+    assert all(r.layer not in OPTIONAL_LAYERS for r in expected)
     assert "L3" in assessment.coverage.layers_run
 
 

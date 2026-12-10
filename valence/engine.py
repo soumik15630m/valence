@@ -22,6 +22,11 @@ from valence.verdict import Assessment, Coverage, Verdict, adjudicate
 def _run(
     rule: Rule, product: str, precursors: Sequence[str], context: dict[str, Any]
 ) -> tuple[Verdict, ...]:
+    # Raised, not recorded as an error verdict: the engine calling a rule by the
+    # wrong convention is a defect here, and an error verdict would both hide it
+    # and outrank the consistencies the other rules legitimately reached.
+    if rule.subject == "mixture":
+        raise ValueError(f"Rule {rule.id} takes a mixture; _run_mixture calls it")
     try:
         return tuple(rule.check(product, precursors, **context))
     except Exception as exc:
@@ -55,7 +60,10 @@ def assess_reaction(
     """
     if not precursors:
         raise ValueError("At least one precursor is required")
-    selected = ruleset.selected(layers)
+    # Species rules run here too: a product or precursor that cannot exist
+    # refutes the transformation that claims it. Mixture rules do not, because
+    # a reaction is not a claim that its precursors sit together unchanged.
+    selected = ruleset.selected(layers, subjects=("reaction", "species"))
     payload: dict[str, Any] = {"mapped_reaction": mapped_reaction, **(context or {})}
 
     verdicts: list[Verdict] = []
@@ -106,7 +114,7 @@ def assess_molecule(
     under the scope printed beside that rule; anything else means the encoded
     rules found nothing, which is not evidence that the compound is fine.
     """
-    selected = ruleset.selected(layers, subject="species")
+    selected = ruleset.selected(layers, subjects=("species",))
     payload: dict[str, Any] = dict(context or {})
 
     verdicts: list[Verdict] = []
@@ -169,6 +177,8 @@ def compute_physical(smiles: str, **options: Any) -> dict[str, Any]:
 def _run_mixture(
     rule: Rule, components: Sequence[str], context: dict[str, Any]
 ) -> tuple[Verdict, ...]:
+    if rule.subject != "mixture":
+        raise ValueError(f"Rule {rule.id} does not take a mixture; _run calls it")
     try:
         return tuple(rule.check(components, **context))
     except Exception as exc:
@@ -187,6 +197,7 @@ def assess_mixture(
     components: Sequence[str],
     *,
     ruleset: Ruleset = RULES,
+    layers: Sequence[str] | None = None,
     context: dict[str, Any] | None = None,
 ) -> Assessment:
     """Assess species put together, with no transformation claimed.
@@ -199,12 +210,15 @@ def assess_mixture(
     No conditions are supplied, so `outcome` is not a verdict on whether the
     mixture is stable. A mixture rule can raise an open question about a pair
     of components; it cannot settle one.
+
+    Optional layers stay off unless `layers` names them, as everywhere else.
     """
     if len(components) < 2:
         raise ValueError("A mixture needs at least two components; use assess_molecule for one")
 
-    species_rules = ruleset.by_subject("species")
-    mixture_rules = ruleset.by_subject("mixture")
+    chosen = ruleset.selected(layers, subjects=("species", "mixture"))
+    species_rules = tuple(r for r in chosen if r.subject == "species")
+    mixture_rules = tuple(r for r in chosen if r.subject == "mixture")
     payload: dict[str, Any] = dict(context or {})
 
     verdicts: list[Verdict] = []
