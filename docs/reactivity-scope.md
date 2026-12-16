@@ -1,0 +1,262 @@
+# Scope: a rule that can say "these two cannot react"
+
+Scoping document. Nothing here is built. It exists because the rule that was
+asked for, taken literally, was measured first and does not do what the request
+wanted, and that is worth knowing before writing it rather than after.
+
+## Where the request came from
+
+A chemist read five routes this stack published and rejected most of them. On
+one he gave the reason in full:
+
+> just because they exist, it cannot react - there needs to be a chemical
+> molecule that can be attacked (Electrophile) and another molecule that can
+> attack (Nucleophile)
+
+ChemLab's own measurement of the same archive agrees that something is missing.
+Atom conservation refutes 4 of 113 published steps, 3.5%; the chemist rejects a
+far larger share, and his reasons are about reactivity, not counting. At
+`valence-ruleset-0.8.0` the reaction subject has twelve rules of which exactly
+one, `L1.balance.deficit`, can refute, and that one rule is the 3.5%.
+
+## What is already here
+
+The pairing question is already asked, and already answered as an open question
+on purpose.
+
+`L3.mixture.reactive_pair` sweeps component pairs for a coupling by an encoded
+bimolecular step. It emits `("unknown", "error")`, a test asserts that
+`refutation` is not in its `emits`, and its scope statement says why: no
+conditions are supplied, no barrier is computed, and the step library is
+incomplete, so "no pairing found" is not a finding that the mixture is inert.
+That module is a mixture rule. The chemist's objection is about a reaction - a
+named product from named precursors - and the reaction subject has no
+equivalent.
+
+What the engine does not have is a notion of chemical role at all:
+
+- `l0_perception/groups.py` perceives 41 functional groups with parentage. No
+  group carries a role. Nothing in the engine knows which end of a bond is
+  attacked and which end attacks.
+- `l3_mechanism/search.py` encodes 13 elementary steps, 5 of them bimolecular:
+  12 polar and 1 pericyclic. Organometallic and radical families are absent by
+  declaration, in the rule's own scope statement.
+- `L2.transformation.group_delta` and `L2.selectivity.obligation` do
+  group-level bookkeeping and emit `estimate` / `unknown`. Neither refutes, and
+  the module docstring gives the reason: a flat reagent-versus-group table is
+  not sound when the engine is given no conditions.
+
+So the missing piece is a role model, which does not exist. The rule on top of
+it is one function, once roles exist.
+
+## The literal rule, measured before writing it
+
+A throwaway probe (`var/probe_complementarity.py` in ChemLab, with its recorded
+runs) implements the request as written: a step is flagged when it has two or
+more precursors and no assignment exists in which one molecule carries an
+electrophilic site and a *different* molecule carries a nucleophilic one. Two
+role tables were measured, because the whole design tension lies between them -
+a strict table flags often and risks flagging real chemistry, a permissive one
+is safe and may flag nothing worth catching.
+
+| Set | Steps | Bimolecular | Strict flags | Permissive flags |
+| --- | ---: | ---: | ---: | ---: |
+| Lowe reported reactions, every 331st clean row, first 5,000 | 5,000 | 4,643 | 678 (14.6%) | 357 (7.7%) |
+| This stack's published routes, `route_limit` 25, five supplied targets | 603 | 419 | 81 (19.3%) | 68 (16.2%) |
+| The chemist's archive, 11 targets | 113 | 108 | 5 (4.6%) | 0 (0.0%) |
+
+Four readings, worth having before any code rather than after:
+
+**As a refutation it is dead on arrival.** 678 of 4,643 reported bimolecular
+reactions carry no complementary pair under the strict table and 357 under the
+permissive one. Put through `false_refutation_bound`, the numbers the promotion
+gate would actually read are **0.14827** and **0.08363** against a ceiling of
+0.004 - 37.1 and 20.9 times over. This is not a sample-size problem that a
+larger reference set fixes. The rule contradicts reported chemistry far more
+often than the engine permits a mandatory rule to, so `refutation` cannot enter
+its `emits` on anything like this basis.
+
+Reading the unpaired rows says why, and the reasons split cleanly in two. Half
+are holes in the role table - thionyl chloride, phosphorus pentachloride,
+isothiocyanate, and, least defensibly, **ammonia**, which a nucleophile pattern
+written as `[NX3;H0,H1,H2]` excludes for having three hydrogens. The other half
+cannot be fixed by any table: `[H][H]` hydrogenating a Cbz group with the
+catalyst absent from the row, bare `Br`, `Cl`, `S` and `N` standing in for the
+acid or base a patent did not bother to write down. The attacking species is
+not unrecognised, it is not there.
+
+**On the set the chemist rejected, the permissive table flags nothing.** Every
+one of the 108 bimolecular steps in the archive offers a complementary pair. A
+rule built on the chemist's literal words would have agreed with every route he
+called wrong. The strict table flags 5, and 2 of those 5 - toluene plus
+malononitrile, tetrahydrofuran plus malononitrile, both to
+isopropylidenemalononitrile - are the steps `L1.balance.deficit` and the
+unexplained-loss reading already refute. The check caught nothing conservation
+does not already catch.
+
+**The flags on this stack's own routes are mostly the table's fault.** 78 of the
+81 strict flags fall on two of the five targets. Reading them, the recurring
+cases are real named reactions the role table does not recognise:
+
+| Flagged step | What it is | What the table missed |
+| --- | --- | --- |
+| `CC[O+](CC)CC` + lactam | Meerwein alkylation | oxonium as an electrophile |
+| `O=P(Cl)(Cl)Cl` + lactam | amide chlorination | carbonyl oxygen as a nucleophile |
+| `O=S(Cl)Cl` + carboxylic acid | acid chloride formation | thionyl halide as an electrophile |
+| `COP(=O)(OC)OC` + phenol | phosphorylation | phosphate ester as an electrophile |
+| `CCOC(OCC)(OCC)OCC` + cyanoacetate | orthoester condensation | orthoester carbon as an electrophile |
+
+Five flags, five distinct holes, found by hand in one sitting. The permissive
+table closes some of them and drops the count only from 81 to 68, which is the
+shape of the problem: the residue is not one missing pattern but a long tail.
+
+**A census of the pot cannot answer the question anyway.** Even with a perfect
+role table, "this precursor set contains an electrophile and a nucleophile"
+licenses nothing about the step that was claimed. It is satisfied by any pair of
+sites anywhere in the two molecules, whether or not they are the sites the bond
+was drawn between. That is the flaw the archive exposes from the other
+direction: 108 of 108 pass, including the ones that are chemically absurd.
+
+### The one positive result
+
+Per target, the strict table's flag rate orders the five supplied inputs close
+to the way the chemist did, which no other instrument here has managed:
+
+| Target | Bimolecular steps | Strict flags | Permissive flags | What the chemist said |
+| --- | ---: | ---: | ---: | --- |
+| input 1 | 45 | 0 (0%) | 0 | "all are correct" |
+| input 2 | 68 | 37 (54%) | 27 | the electrophile/nucleophile objection, in full |
+| input 3 | 163 | 41 (25%) | 41 | the input structure is wrong - a different complaint |
+| input 4 | 39 | 2 (5%) | 0 | complex; only two starting materials - a different complaint |
+| input 5 | 104 | 1 (1%) | 0 | "looks better and logical" |
+
+The target he passed scores zero, the target he liked scores one step in a
+hundred, and the target he gave this exact reason for scores more than half its
+steps. The two middle rows are complaints about something else. Five targets is
+not a measurement and the step-level flags inside input 2 are still mostly the
+table's gaps, but it is the only expert ordering available and the crude
+instrument reproduces it.
+
+It cannot be shipped as a per-target rate. That is an aggregation, and
+aggregation into a plausibility score is excluded permanently by a standing
+decision, not by this document. What a rule may do is emit one named open
+question per step and let a reader count them.
+
+## What the objection actually requires
+
+"A molecule that can be attacked and another that can attack" is not a census of
+the pot. It is a statement about the bond the step forms. The pot-level reading
+is L3's, is already answered `unknown`, and should stay that way.
+
+The sharp form is per bond: this step forms bond A-B, A came from precursor P
+and B from precursor Q, and the question is whether A is an electrophilic site
+and B a nucleophilic one under some assignment. That needs the atom map.
+Valence already takes one: `L1.provenance.atom_map` reads a `mapped_reaction`
+keyword and returns `unknown` when none is supplied, which is the convention to
+follow. ChemLab can supply maps and its mapper fails on real inputs; the house
+rules require that failure stay visible and be excluded from mapping-dependent
+evidence, never converted to a pass.
+
+## The deliverable, in three stages
+
+**Stage 1 - role perception at L0.** A new `valence/l0_perception/roles.py`,
+built like `groups.py`: named sites, each with a SMARTS, a parent where one
+applies, a citation, and the atom indices it matches. It declares no rule and
+emits no verdict; perception is not assessment. Its own measurement is coverage
+on the 5,000-row corpus, and the metric is the residue: every bimolecular row
+either pairs, or falls into a named unpaired family with a count beside it
+(organometallic, radical, pericyclic, redox, reagent-omitted). "The residue is
+small" is not the target. "The residue is accounted for" is. This stage is the
+work; the two below are short once it lands.
+
+**Stage 2 - an advisory rule at L2.** `L2.reactivity.polar_pair`, reaction
+subject, emitting `("consistency", "unknown")` and nothing else. Given a map, it
+names the bond formed and says whether the two atoms joined carry complementary
+perceived roles. Without a map, or with a map the mapper could not produce, it
+returns `unknown` with the reason. It never refutes, for the reason
+`L3.mixture.reactive_pair` never refutes, which has not changed.
+
+**Stage 3 - refutation, which this scope recommends against.** For the rule to
+refute at all, `refutation` must enter its `emits`, and `MAX_FALSE_REFUTATION`
+then applies. The measurement above is that gate's own instrument applied to
+this rule in advance, and it fails it by 21 to 37 times. The expert set, at 406
+rows against the 748 the gate needs, cannot license a promotion whatever the
+rule does.
+
+So the honest position is not "promotion waits for a larger reference set". It
+is that complementarity is not a refuting property. If a refutation is ever
+wanted here it has to be scoped to one family where the absence of a pair is
+genuinely informative - a named subset, measured on its own, with the rest of
+chemistry explicitly outside the claim - and not asserted for reactivity at
+large.
+
+## Non-goals, stated so they are not quietly acquired
+
+- No search pruning and no ranking. Valence stays outside ChemLab's search loop.
+- No aggregation of this into a plausibility score. Permanently.
+- No condition or reagent model. design.md's "Reagent and condition reasoning"
+  stays absent; this reasons about the represented species only.
+- No feasibility probability and no chemical confidence tier.
+- Nothing here reaches ChemLab's structural verification or its own set of
+  mandatory checks.
+- Not a replacement for atom conservation. It was measured against the one set
+  with an expert opinion attached and caught nothing conservation does not.
+
+## Where a false refutation would come from
+
+Named now, because each is a family the role table cannot see and each is
+ordinary chemistry:
+
+- pericyclic reactions, where neither partner is polarised and the library holds
+  one step;
+- radical and single-electron transfer, absent by declaration;
+- organometallic oxidative addition and transmetalation - the Suzuki, Buchwald
+  and Heck bulk of the corpus - where the electrophile is a metal complex that
+  is not a listed precursor;
+- catalytic hydrogenation and hydride reduction, where the attacking species is
+  a catalyst surface or a borohydride that the row omits;
+- oxidation, photochemistry, enzymatic steps;
+- concerted multicomponent reactions;
+- rows that omit the base, the acid or the catalyst, which is most of them.
+
+The precedent is on the record and is the reason this scope was measured rather
+than assumed: `L2.structure.isolable` shipped refuting 50 of 5,000 reported
+reactions, all the same mistake, and it took reading the examples to see it.
+A check that refutes real chemistry is worse than no check, and a miss costs
+less than a false refutation.
+
+## Fixtures the work must ship with
+
+Corruptions alone would let a rule that flags everything pass. Both directions,
+named:
+
+- must not flag: the five real reactions in the table above, plus thionyl
+  chloride, phosphorus pentachloride, an isothiocyanate and ammonia, which are
+  the probe's own misses; one pericyclic row, one Suzuki coupling, one catalytic
+  hydrogenation;
+- must flag: the two malononitrile steps, which is the floor - a reactivity rule
+  that disagrees with conservation where conservation is certain is wrong;
+- must return `unknown`: a step with no map supplied, and a step whose map the
+  mapper failed to produce;
+- must not change: the mixture entry point's verdicts, which this does not
+  touch.
+
+## What this costs, and the recommendation
+
+Stage 1 is a corpus-scale loop plus a role table large enough that its residue
+is explainable, and the probe says the table is the long pole: five gaps found
+by hand in one sitting on this stack's own routes, four more in the corpus
+residue. Stage 2 is short once stage 1 lands.
+
+Build stages 1 and 2, ship the rule advisory, and do not attempt stage 3. The
+part worth having either way is stage 1's residue census - a named, counted list
+of the reaction families this engine cannot see. That is a statement about this
+engine's coverage, it needs no promotion gate to be true, and it is useful
+whether or not a rule is ever built on top of it.
+
+One thing this scope does not settle. The chemist's objection, in the sharp
+bond-level form, may well be right and this document does not show otherwise; it
+shows only that the molecule-level reading of it is both unsafe and empty. Stage
+2 is what would actually test the claim, and until it exists the correct answer
+to "can these two react" remains the one `L3.mixture.reactive_pair` already
+gives: unknown.

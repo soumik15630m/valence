@@ -382,6 +382,12 @@ refutes real chemistry is worse than no check. Embedding failure is therefore
 
 **Reagent and condition reasoning.** No conditions are supplied to the engine.
 
+**A rule that says two species cannot react.** Asked for, scoped and measured
+before writing: `docs/reactivity-scope.md`. The precursor-set reading of it
+contradicts reported chemistry 21 to 37 times more often than
+`MAX_FALSE_REFUTATION` permits, so it cannot refute. The bond-level reading
+needs an atom map and would be advisory.
+
 **Mandatory rules.** Two rules are mandatory, promoted on the owner's decision
 once they cleared the ceiling on reported reactions. Every other refuting rule
 is advisory. The act is recorded in `valence/promotions.py`; what it does and
