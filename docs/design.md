@@ -385,8 +385,12 @@ refutes real chemistry is worse than no check. Embedding failure is therefore
 **A rule that says two species cannot react.** Asked for, scoped and measured
 before writing: `docs/reactivity-scope.md`. The precursor-set reading of it
 contradicts reported chemistry 21 to 37 times more often than
-`MAX_FALSE_REFUTATION` permits, so it cannot refute. The bond-level reading
-needs an atom map and would be advisory.
+`MAX_FALSE_REFUTATION` permits, so it cannot refute. The bond-level reading now
+exists as `L2.reactivity.polar_pair`, which needs an atom map and is advisory:
+it reports a complementary pair as a consistency and reports the absence of one
+as an open question. The narrowest candidate for a scoped refutation was
+measured, clears the ceiling, and is still not shipped, because a refutation
+needs an exhaustive search and an empty perception is not one.
 
 **Mandatory rules.** Two rules are mandatory, promoted on the owner's decision
 once they cleared the ceiling on reported reactions. Every other refuting rule

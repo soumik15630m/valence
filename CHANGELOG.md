@@ -10,6 +10,24 @@ breaking change for anyone who stored a verdict.
 
 ### Added
 
+- **Reactive-site perception at L0**, `valence.l0_perception.roles`, and
+  `perceive_reactive_sites` on the public surface. Named electrophilic and
+  nucleophilic sites with a citation each, a parent where one applies, and the
+  reactive centre as the first atom of every pattern, which is the convention
+  the bond-level rule rests on. Perception only: it declares no rule and emits
+  no verdict, and an unperceived site is not a claim that none exists.
+- `L2.reactivity.polar_pair`, which asks whether the bond a step forms joins an
+  atom that can be attacked to one that can attack. It needs an atom map, so it
+  returns `unknown` when none is supplied, when the map is incomplete, and when
+  the map describes a different product. It emits `consistency` and `unknown`
+  and never `refutation`, for the reason `L3.mixture.reactive_pair` never
+  refutes: the role table is incomplete, no conditions are supplied, and the map
+  is an auxiliary input. Butadiene and ethene are the case that fixes this - the
+  table perceives no electrophile in either, and the required answer for a bond
+  that certainly forms is `unknown`.
+- Nothing became refutable, so a stored verdict cannot flip to `refuted`. The
+  ruleset version moves to 0.9.0 because the rule set and its digest changed.
+
 - `assess_molecule`, which asks whether any encoded rule is inconsistent with
   one species existing as an isolable compound. It is not `assess_reaction`
   with an empty precursor list: every rule now declares a `subject`, and only

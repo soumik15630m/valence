@@ -18,6 +18,7 @@ from valence.l1_conservation.balance import (
     check_redox,
 )
 from valence.l1_conservation.skeleton import check_roles, check_skeleton
+from valence.l2_reactivity.polarity import check_polar_pair
 from valence.l2_reactivity.structure import check_isolable
 from valence.l2_reactivity.transformation import check_group_delta, check_selectivity
 from valence.l3_mechanism.mixture import check_mixture
@@ -46,6 +47,14 @@ EXERCISE = {
         "CC", ("C", "C"), mapped_reaction="[CH4:1].[CH4:2]>>[CH3:1][CH3:2]"
     ),
     "L2.structure.isolable": lambda: check_isolable("C1=CC=C1", ("C=CC=C",)),
+    "L2.reactivity.polar_pair": lambda: check_polar_pair(
+        "CCOc1ccccc1",
+        ("Oc1ccccc1", "CCBr"),
+        mapped_reaction=(
+            "[OH:1][c:2]1[cH:3][cH:4][cH:5][cH:6][cH:7]1.[CH3:8][CH2:9][Br:10]"
+            ">>[CH3:8][CH2:9][O:1][c:2]1[cH:3][cH:4][cH:5][cH:6][cH:7]1"
+        ),
+    ),
     "L2.transformation.group_delta": lambda: check_group_delta("CCOC(C)=O", ("CCO", "CC(=O)O")),
     "L2.selectivity.obligation": lambda: check_selectivity("CCOC(C)=O", ("CCO", "CC(=O)Cl")),
     "L1.provenance.skeleton": lambda: check_skeleton("CC(=O)Nc1ccccc1", ("CC(=O)O", "Nc1ccccc1")),

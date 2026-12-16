@@ -61,6 +61,7 @@ PUBLIC_API = {
     "assess_route_compatibility",
     "compute_physical",
     "describe_molecule",
+    "perceive_reactive_sites",
 }
 
 

@@ -1,8 +1,12 @@
 # Scope: a rule that can say "these two cannot react"
 
-Scoping document. Nothing here is built. It exists because the rule that was
-asked for, taken literally, was measured first and does not do what the request
-wanted, and that is worth knowing before writing it rather than after.
+Scoping document, written before any of it was built. It exists because the rule
+that was asked for, taken literally, was measured first and does not do what the
+request wanted, and that is worth knowing before writing it rather than after.
+
+Status, 2026-12-16: stages 1 and 2 are built and stage 3 is measured and not
+shipped. What landed, and what the measurement said, is at the end under "What
+was built". The analysis below is left as it was written.
 
 ## Where the request came from
 
@@ -260,3 +264,48 @@ shows only that the molecule-level reading of it is both unsafe and empty. Stage
 2 is what would actually test the claim, and until it exists the correct answer
 to "can these two react" remains the one `L3.mixture.reactive_pair` already
 gives: unknown.
+
+## What was built, 2026-12-16
+
+Stages 1 and 2, as scoped. Stage 3 was measured and is not shipped.
+
+**Stage 1.** `valence/l0_perception/roles.py`: 75 sites, 41 that can be attacked
+and 34 that can attack, each with a citation, a parent where one applies, and
+its reactive centre as the first atom of its pattern. It declares no rule and
+emits no verdict, and `perceive_reactive_sites` is on the public surface. The
+ten sites the earlier probe missed are regression fixtures; so are four more the
+coverage census turned up, which were the interesting ones because nothing found
+them by reading - a trialkyl phosphite is a P-nucleophile with three oxygens
+where the phosphine pattern wanted three carbons, RDKit writes isatoic
+anhydride's carbonyl aromatic so the aliphatic pattern missed it, a sulfonamide
+nitrogen attacks, and an enol ether is attacked at the carbon bearing its
+oxygen.
+
+One gap is recorded rather than closed. An aryl ether leaves under SNAr when the
+ring is activated, and ring activation is not assessed, so perceiving it would
+pair anisole with anything. A miss costs less than a false pairing, and there is
+a test asserting the miss.
+
+**Stage 2.** `L2.reactivity.polar_pair`, reaction subject, advisory, emitting
+`consistency` and `unknown`. It reads the atom map, takes the bonds the product
+has between atoms that came from two different precursors, and asks whether
+those two atoms carry complementary roles. It returns `unknown` with a reason
+when no map is supplied, when the map is incomplete, when the map describes a
+different product, and when the bond joins atoms it cannot explain. Butadiene
+and ethene is a fixture: two bonds form, the table perceives no electrophile in
+either partner, and both answers are `unknown`.
+
+**Stage 3, measured and not shipped.** The narrowest candidate a scoped
+refutation could rest on is `no_perceived_reactivity`: no component carries any
+site of either role. On the 5,000-row reference set it would have fired on none
+of the bimolecular rows, which clears `MAX_FALSE_REFUTATION`. It is still not
+shipped as a refutation, and the reason is not caution but the soundness
+contract: a refutation requires an exhaustive or exact search, and an empty
+perception is an incomplete table failing to find a site. Clearing a statistical
+ceiling does not convert a heuristic absence into a proof. The predicate exists,
+carries that reasoning in its docstring, and is measured on every census run, so
+promoting it later is a decision someone can take on evidence rather than on
+feel. The recommendation remains not to.
+
+The ruleset moves to 0.9.0. No rule became refuting, so no stored verdict can
+flip to `refuted`.

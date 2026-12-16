@@ -10,6 +10,7 @@ from valence.l0_perception.descriptors import descriptor_report
 from valence.l0_perception.species import CONVENTIONS, CONVENTIONS_DIGEST, species
 from valence.l1_conservation import balance as _balance  # noqa: F401  (registers L1 rules)
 from valence.l1_conservation import skeleton as _skeleton  # noqa: F401  (registers L1/L2)
+from valence.l2_reactivity import polarity as _polarity  # noqa: F401  (registers L2 rules)
 from valence.l2_reactivity import structure as _structure  # noqa: F401  (registers L2 rules)
 from valence.l2_reactivity import transformation as _transformation  # noqa: F401  (L2 rules)
 from valence.l3_mechanism import mixture as _mixture  # noqa: F401  (registers L3 rules)
