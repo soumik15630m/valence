@@ -260,3 +260,49 @@ def test_identity_does_not_depend_on_a_sanitiser_stereo_pass_of_its_own():
     """The parser has already cleaned non-stereogenic marks; nothing re-cleans."""
     assert identity("C[C@H](C)CC").smiles == "CCC(C)C"
     assert not identity("C[C@H](C)CC").specified_stereo
+
+
+#: A real URSA building block whose canonical spelling oscillates between two
+#: forms under the pinned RDKit. Neither is a fixed point, so neither can key it.
+TWO_CYCLE = "O[C@H]1C2OC3OC1[C@@H](O)[C@H](O3)[C@@H]2O"
+
+
+def test_a_substance_with_no_fixed_point_is_refused_not_rekeyed():
+    with pytest.raises(ChemistryError, match="not a fixed point") as caught:
+        identity(TWO_CYCLE)
+    assert caught.value.reason == "not_a_fixed_point"
+
+
+def test_the_two_cycle_really_does_oscillate():
+    """Pins the dependency behaviour the refusal exists for."""
+    first = Chem.MolToSmiles(Chem.MolFromSmiles(TWO_CYCLE))
+    second = Chem.MolToSmiles(Chem.MolFromSmiles(first))
+    third = Chem.MolToSmiles(Chem.MolFromSmiles(second))
+    assert first != second
+    assert third == first
+
+
+def test_every_refusal_carries_a_reason_a_consumer_can_branch_on():
+    reasons = {}
+    for case in ("((", "*CCO", "C[C@H](N)C(=O)O |o1:1|", TWO_CYCLE):
+        with pytest.raises(ChemistryError) as caught:
+            identity(case)
+        reasons[case] = caught.value.reason
+    assert reasons["(("] == "uninterpretable"
+    assert reasons["*CCO"] == "not_a_substance"
+    assert reasons["C[C@H](N)C(=O)O |o1:1|"] == "outside_identity"
+    assert reasons[TWO_CYCLE] == "not_a_fixed_point"
+
+
+def test_identity_says_whether_the_input_carried_atom_map_numbers():
+    assert identity("[CH3:1][CH2:2][OH:3]").was_mapped
+    assert not identity("CCO").was_mapped
+    assert identity("[CH3:1][CH2:2][OH:3]").smiles == identity("CCO").smiles
+
+
+@pytest.mark.parametrize("entry", [composition, elements, heavy_atoms, identity, species])
+@pytest.mark.parametrize("refused", ["", "*CCO", "C[C@H](N)C(=O)O |o1:1|", "(("])
+def test_every_entry_point_shares_one_admission_gate(entry, refused):
+    """A composition of a wildcard would be a count nobody may read as chemistry."""
+    with pytest.raises(ChemistryError):
+        entry(refused)

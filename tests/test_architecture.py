@@ -67,6 +67,7 @@ PUBLIC_API = {
     "deficit",
     "describe_molecule",
     "elements",
+    "heavy_atoms",
     "identity",
     "map_validity",
     "perceive_reactive_sites",

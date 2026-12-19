@@ -59,7 +59,16 @@ MAX_ENUMERATED_CENTRES = 10
 
 
 class ChemistryError(ValueError):
-    """An input could not be perceived under the pinned conventions."""
+    """An input could not be perceived under the pinned conventions.
+
+    `reason` is a slug a consumer can branch on. Without it a caller that keeps
+    its own status vocabulary has to match on the message text, which makes the
+    wording of an error part of the interface.
+    """
+
+    def __init__(self, message: str, reason: str = "uninterpretable") -> None:
+        super().__init__(message)
+        self.reason = reason
 
 
 @dataclass(frozen=True)
@@ -71,6 +80,9 @@ class Identity:
     charge: int
     specified_stereo: bool = False
     unspecified_stereo: bool = False
+    #: The input carried atom map numbers. They are labelling and were removed,
+    #: but a caller that wants to cite the labelled spelling needs to know.
+    was_mapped: bool = False
 
     def __str__(self) -> str:
         return self.smiles
@@ -96,9 +108,28 @@ def hill_formula(counts: Counter[Element], charge: int) -> str:
 
 
 def _mol(smiles: str) -> Chem.Mol:
+    """The one admission gate. Everything in this layer parses through it.
+
+    Admission belongs here and not in `identity`, because a caller that only
+    wants a composition would otherwise reach the count of a wildcard through a
+    door identity keeps shut, and read the answer as chemistry.
+    """
     mol = Chem.MolFromSmiles(smiles)
-    if mol is None:
-        raise ChemistryError(f"Uninterpretable SMILES: {smiles!r}")
+    # The parser accepts the empty string and returns a molecule with no atoms.
+    # Nothing is not a substance, and letting it through makes it a valid
+    # precursor that supplies no element, which reads as a chemical finding.
+    if mol is None or mol.GetNumAtoms() == 0:
+        raise ChemistryError(f"Uninterpretable SMILES: {smiles!r}", "uninterpretable")
+    # The SMILES parser expresses a query only as the wildcard; richer query
+    # syntax ([c,n], [#6;R]) fails to parse and is already refused above.
+    if any(atom.GetAtomicNum() == 0 for atom in mol.GetAtoms()):
+        raise ChemistryError(
+            f"Query and wildcard atoms are not substances: {smiles!r}", "not_a_substance"
+        )
+    if mol.GetStereoGroups() or "|" in smiles:
+        raise ChemistryError(
+            f"Enhanced stereo and CXSMILES are outside identity: {smiles!r}", "outside_identity"
+        )
     return mol
 
 
@@ -108,20 +139,12 @@ def identity(smiles: str) -> Identity:
     No salt stripping, no neutralisation, no tautomer merging. Atom map numbers
     are the one exception: they are labelling, not substance.
 
-    Three admissions are refused rather than silently resolved, because each
-    would answer a question nobody asked. A wildcard or query atom is not a
-    substance and cannot be reasoned about as one. An enhanced stereo group
-    says "one of these epimers" and canonicalising it quietly picks one. And a
-    spelling that is not its own fixed point gives one substance two keys,
-    which is how a stock snapshot stops matching itself.
+    `_mol` refuses what is not a substance. Identity adds one refusal of its
+    own: a spelling that is not its own fixed point gives one substance two
+    keys, which is how a stock snapshot stops matching itself.
     """
     mol = _mol(smiles)
-    # The SMILES parser expresses a query only as the wildcard; richer query
-    # syntax ([c,n], [#6;R]) fails to parse and `_mol` has already refused it.
-    if any(atom.GetAtomicNum() == 0 for atom in mol.GetAtoms()):
-        raise ChemistryError(f"Query and wildcard atoms are not substances: {smiles!r}")
-    if mol.GetStereoGroups() or "|" in smiles:
-        raise ChemistryError(f"Enhanced stereo and CXSMILES are outside identity: {smiles!r}")
+    was_mapped = any(atom.GetAtomMapNum() for atom in mol.GetAtoms())
     stripped = Chem.Mol(mol)
     for atom in stripped.GetAtoms():
         atom.SetAtomMapNum(0)
@@ -134,17 +157,23 @@ def identity(smiles: str) -> Identity:
     canonical = Chem.MolToSmiles(stripped, isomericSmiles=True, canonical=True)
     again = Chem.MolFromSmiles(canonical)
     if again is None:
-        raise ChemistryError(f"RDKit rejected its own canonical output for {smiles!r}")
-    # Never fired on the pinned corpus. It is here for the RDKit version that
-    # makes it fire, so that becomes a loud error and not a silent rekeying.
+        raise ChemistryError(
+            f"RDKit rejected its own canonical output for {smiles!r}", "not_a_fixed_point"
+        )
+    # Not hypothetical: some fused polyol cages canonicalise in a two-cycle
+    # under the pinned RDKit, so neither spelling is a key. Refusing beats
+    # publishing whichever of the two a caller happened to reach first.
     if Chem.MolToSmiles(again, isomericSmiles=True, canonical=True) != canonical:
-        raise ChemistryError(f"Canonical form is not a fixed point for {smiles!r}")
+        raise ChemistryError(
+            f"Canonical form is not a fixed point for {smiles!r}", "not_a_fixed_point"
+        )
     return Identity(
         smiles=canonical,
         formula=hill_formula(composition(canonical), charge),
         charge=charge,
         specified_stereo=any(str(centre.specified) == "Specified" for centre in found),
         unspecified_stereo=any(str(centre.specified) == "Unspecified" for centre in found),
+        was_mapped=was_mapped,
     )
 
 

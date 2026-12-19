@@ -19,6 +19,7 @@ from valence.l0_perception.species import (
     ChemistryError,
     Identity,
     elements,
+    heavy_atoms,
     identity,
     stereo_relation,
 )
@@ -48,6 +49,7 @@ __all__ = [
     "deficit",
     "describe_molecule",
     "elements",
+    "heavy_atoms",
     "identity",
     "map_validity",
     "perceive_reactive_sites",

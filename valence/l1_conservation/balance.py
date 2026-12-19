@@ -48,8 +48,10 @@ MAX_SEARCH_SPACE = 500_000
 DEFICIT_SCOPE = (
     "An enforced element is one outside the omittable set "
     f"({', '.join(sorted(OMITTABLE))}), whose source a reported reaction routinely "
-    "leaves unlisted. The finding is that no listed precursor supplies the element "
-    "at all, not that the quantities disagree. " + SCOPE_REPRESENTED
+    "leaves unlisted, isotope labels of those elements included: deuterium arrives "
+    "by exchange with an unlisted D2O as readily as hydrogen does. The finding is "
+    "that no listed precursor supplies the element-isotope pair at all, not that "
+    "the quantities disagree. " + SCOPE_REPRESENTED
 )
 CLOSURE_SCOPE = (
     "An observation, never a refutation. Precursor excess is ordinary chemistry: "
@@ -108,7 +110,7 @@ def deficit(product: str, precursors: Sequence[str]) -> dict[str, Any]:
     atom that appears in no precursor.
     """
     if not precursors:
-        raise ChemistryError("At least one precursor is required")
+        raise ChemistryError("At least one precursor is required", "nothing_listed")
     enforced = set(skeleton_elements(product, precursors))
     supplied: Counter[Element] = Counter()
     for smiles in precursors:
@@ -182,7 +184,7 @@ def closure(product: str, precursors: Sequence[str]) -> dict[str, Any]:
     the record does not mention.
     """
     if not precursors:
-        raise ChemistryError("At least one precursor is required")
+        raise ChemistryError("At least one precursor is required", "nothing_listed")
     enforced = skeleton_elements(product, precursors)
     if not enforced:
         return {
@@ -428,11 +430,11 @@ def map_validity(mapped_reaction: str) -> dict[str, Any]:
     Collapsing the two would let a broken map refute a reaction.
     """
     if ">>" not in mapped_reaction:
-        raise ChemistryError("A mapped reaction must contain '>>'")
+        raise ChemistryError("A mapped reaction must contain '>>'", "uninterpretable")
     left, right = mapped_reaction.split(">>")
     reactants, products = Chem.MolFromSmiles(left), Chem.MolFromSmiles(right)
     if reactants is None or products is None:
-        raise ChemistryError("Uninterpretable mapped reaction")
+        raise ChemistryError("Uninterpretable mapped reaction", "uninterpretable")
     sides = (("product", products), ("reactant", reactants))
     for side, mol in sides:
         numbers = [a.GetAtomMapNum() for a in mol.GetAtoms() if a.GetAtomMapNum()]

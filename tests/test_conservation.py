@@ -286,3 +286,21 @@ def test_a_valid_map_still_reports_what_it_shows():
 def test_map_validity_refuses_a_reaction_without_an_arrow():
     with pytest.raises(ChemistryError, match="'>>'"):
         map_validity("CCO")
+
+
+def test_an_unsourced_isotope_label_of_an_enforced_element_is_a_finding():
+    """Carbon's source is always listed, so a 13C label with no source is unsound."""
+    assert deficit("[13CH3]O", ("CO",))["unsourced"] == ["13C"]
+    assert deficit("[18OH]CC", ("OCC",))["status"] == "sourced"
+
+
+def test_a_supplied_isotope_label_is_not_a_finding():
+    assert deficit("[2H]C", ("C", "[2H]O"))["status"] == "sourced"
+    assert deficit("[13CH3]O", ("[13CH3]O",))["status"] == "sourced"
+
+
+def test_natural_hydrogen_and_oxygen_stay_omittable():
+    """Demanding a listed source for these would refute ordinary chemistry."""
+    assert deficit("CCO", ("CC",))["status"] == "sourced"
+    assert "H" not in deficit("CCO", ("CC",))["enforced_elements"]
+    assert "O" not in deficit("CCO", ("CC",))["enforced_elements"]
