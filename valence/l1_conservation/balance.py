@@ -418,25 +418,67 @@ def check_charge(product: str, precursors: Sequence[str], **_: Any) -> list[Verd
     ]
 
 
-def mapped_provenance(mapped_reaction: str) -> dict[str, Any]:
-    """Check a supplied atom map for product atoms it leaves unsourced."""
+def map_validity(mapped_reaction: str) -> dict[str, Any]:
+    """Whether a supplied atom map is self-consistent, before asking what it shows.
+
+    Validity and provenance are different questions and a consumer needs them
+    apart: a map that labels one atom twice, or has an atom change element
+    across the arrow, is broken and proves nothing either way, while a valid
+    map that leaves a product atom unsourced is a finding about the chemistry.
+    Collapsing the two would let a broken map refute a reaction.
+    """
     if ">>" not in mapped_reaction:
         raise ChemistryError("A mapped reaction must contain '>>'")
     left, right = mapped_reaction.split(">>")
     reactants, products = Chem.MolFromSmiles(left), Chem.MolFromSmiles(right)
     if reactants is None or products is None:
         raise ChemistryError("Uninterpretable mapped reaction")
-    product_maps = [a.GetAtomMapNum() for a in products.GetAtoms()]
-    reactant_maps = {a.GetAtomMapNum() for a in reactants.GetAtoms() if a.GetAtomMapNum()}
-    if any(number == 0 for number in product_maps):
-        return {"status": "incomplete", "reason": "unmapped_product_atoms"}
-    duplicates = sorted({n for n in product_maps if product_maps.count(n) > 1})
-    if duplicates:
+    sides = (("product", products), ("reactant", reactants))
+    for side, mol in sides:
+        numbers = [a.GetAtomMapNum() for a in mol.GetAtoms() if a.GetAtomMapNum()]
+        duplicates = sorted({n for n in numbers if numbers.count(n) > 1})
+        if duplicates:
+            return {
+                "status": "invalid",
+                "reason": f"duplicate_{side}_map_numbers",
+                "duplicates": duplicates,
+            }
+    # A map number names one atom on both sides, so the atom it names cannot
+    # change element or isotope across the arrow. A map that says it does is
+    # not a weaker map, it is an invalid one.
+    labels = {
+        side: {
+            a.GetAtomMapNum(): (a.GetSymbol(), a.GetIsotope())
+            for a in mol.GetAtoms()
+            if a.GetAtomMapNum()
+        }
+        for side, mol in sides
+    }
+    transmuted = sorted(
+        number
+        for number, label in labels["product"].items()
+        if number in labels["reactant"] and labels["reactant"][number] != label
+    )
+    if transmuted:
         return {
             "status": "invalid",
-            "reason": "duplicate_product_map_numbers",
-            "duplicates": duplicates,
+            "reason": "mapped_element_or_isotope_changes_across_the_arrow",
+            "transmuted": transmuted,
         }
+    if any(a.GetAtomMapNum() == 0 for a in products.GetAtoms()):
+        return {"status": "incomplete", "reason": "unmapped_product_atoms"}
+    return {"status": "valid", "reason": "every_product_atom_is_labelled_consistently"}
+
+
+def mapped_provenance(mapped_reaction: str) -> dict[str, Any]:
+    """Check a supplied atom map for product atoms it leaves unsourced."""
+    validity = map_validity(mapped_reaction)
+    if validity["status"] != "valid":
+        return validity
+    left, right = mapped_reaction.split(">>")
+    reactants, products = Chem.MolFromSmiles(left), Chem.MolFromSmiles(right)
+    product_maps = [a.GetAtomMapNum() for a in products.GetAtoms()]
+    reactant_maps = {a.GetAtomMapNum() for a in reactants.GetAtoms() if a.GetAtomMapNum()}
     unsourced = sorted(set(product_maps) - reactant_maps)
     return {
         "status": "unsourced" if unsourced else "complete",

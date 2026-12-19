@@ -13,6 +13,16 @@ from valence.engine import (
     describe_molecule,
 )
 from valence.l0_perception.roles import profile as perceive_reactive_sites
+from valence.l0_perception.species import (
+    IDENTITY_POLICY,
+    IDENTITY_POLICY_DIGEST,
+    ChemistryError,
+    Identity,
+    elements,
+    identity,
+    stereo_relation,
+)
+from valence.l1_conservation.balance import deficit, map_validity
 from valence.l2_reactivity.transformation import assess_route_compatibility
 from valence.l5_learned.conformal import Calibration
 from valence.ruleset import RULES, RULESET_VERSION
@@ -20,10 +30,14 @@ from valence.verdict import BOUNDARY_VERSION, Assessment, Verdict
 
 __all__ = [
     "BOUNDARY_VERSION",
+    "IDENTITY_POLICY",
+    "IDENTITY_POLICY_DIGEST",
     "RULES",
     "RULESET_VERSION",
     "Assessment",
     "Calibration",
+    "ChemistryError",
+    "Identity",
     "Verdict",
     "assess_mixture",
     "assess_molecule",
@@ -31,6 +45,11 @@ __all__ = [
     "assess_route",
     "assess_route_compatibility",
     "compute_physical",
+    "deficit",
     "describe_molecule",
+    "elements",
+    "identity",
+    "map_validity",
     "perceive_reactive_sites",
+    "stereo_relation",
 ]

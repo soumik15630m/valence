@@ -49,10 +49,14 @@ LAYER_PACKAGES = (
 #: The whole supported surface. Growing it is a deliberate act, not a drift.
 PUBLIC_API = {
     "BOUNDARY_VERSION",
+    "IDENTITY_POLICY",
+    "IDENTITY_POLICY_DIGEST",
     "RULES",
     "RULESET_VERSION",
     "Assessment",
     "Calibration",
+    "ChemistryError",
+    "Identity",
     "Verdict",
     "assess_mixture",
     "assess_molecule",
@@ -60,8 +64,13 @@ PUBLIC_API = {
     "assess_route",
     "assess_route_compatibility",
     "compute_physical",
+    "deficit",
     "describe_molecule",
+    "elements",
+    "identity",
+    "map_validity",
     "perceive_reactive_sites",
+    "stereo_relation",
 }
 
 

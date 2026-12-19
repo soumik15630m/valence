@@ -21,6 +21,7 @@ from valence.l1_conservation.balance import (
     closure,
     deficit,
     electron_balance,
+    map_validity,
     mapped_provenance,
     oxidation_states,
     skeleton_elements,
@@ -220,3 +221,68 @@ def test_a_malformed_map_does_not_crash_the_rule():
     assert check_mapped_provenance("CC", ("C",), mapped_reaction="not a reaction")[0].kind == (
         "unknown"
     )
+
+
+MAPPED_ESTERIFICATION = "[CH3:1][C:2](=[O:3])[OH:4].[CH3:5][OH:6]>>[CH3:1][C:2](=[O:3])[O:6][CH3:5]"
+
+
+def test_a_complete_map_is_valid():
+    assert map_validity(MAPPED_ESTERIFICATION)["status"] == "valid"
+
+
+def test_a_map_that_labels_one_product_atom_twice_is_invalid():
+    broken = "[CH3:1][OH:2]>>[CH3:1][O:1][CH3:1]"
+    answer = map_validity(broken)
+    assert answer["status"] == "invalid"
+    assert answer["reason"] == "duplicate_product_map_numbers"
+    assert answer["duplicates"] == [1]
+
+
+def test_a_map_that_labels_one_reactant_atom_twice_is_invalid():
+    broken = "[CH3:1][CH2:1][OH:2]>>[CH3:3][CH:4]=[O:2]"
+    answer = map_validity(broken)
+    assert answer["status"] == "invalid"
+    assert answer["reason"] == "duplicate_reactant_map_numbers"
+    assert answer["duplicates"] == [1]
+
+
+def test_a_map_whose_atom_changes_element_across_the_arrow_is_invalid():
+    """One number names one atom, so carbon cannot become nitrogen under it."""
+    broken = "[CH3:1][CH2:2][OH:3]>>[CH3:1][NH:2][OH:3]"
+    answer = map_validity(broken)
+    assert answer["status"] == "invalid"
+    assert answer["reason"] == "mapped_element_or_isotope_changes_across_the_arrow"
+    assert answer["transmuted"] == [2]
+
+
+def test_a_map_whose_atom_changes_isotope_across_the_arrow_is_invalid():
+    broken = "[13CH3:1][OH:2]>>[CH3:1][OH:2]"
+    answer = map_validity(broken)
+    assert answer["status"] == "invalid"
+    assert answer["reason"] == "mapped_element_or_isotope_changes_across_the_arrow"
+
+
+def test_an_unlabelled_product_atom_leaves_the_map_incomplete():
+    partial = "[CH3:1][OH:2]>>[CH3:1][O:2]C"
+    answer = map_validity(partial)
+    assert answer["status"] == "incomplete"
+    assert answer["reason"] == "unmapped_product_atoms"
+
+
+def test_a_broken_map_never_reaches_provenance():
+    """A map that proves nothing must not be allowed to refute a reaction."""
+    broken = "[CH3:1][CH2:2][OH:3]>>[CH3:1][NH:2][OH:3]"
+    finding = check_mapped_provenance("CNO", ("CCO",), mapped_reaction=broken)[0]
+    assert finding.kind == "unknown"
+    assert mapped_provenance(broken) == map_validity(broken)
+
+
+def test_a_valid_map_still_reports_what_it_shows():
+    answer = mapped_provenance(MAPPED_ESTERIFICATION)
+    assert answer["status"] == "complete"
+    assert answer["unsourced_product_maps"] == []
+
+
+def test_map_validity_refuses_a_reaction_without_an_arrow():
+    with pytest.raises(ChemistryError, match="'>>'"):
+        map_validity("CCO")

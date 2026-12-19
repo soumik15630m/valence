@@ -14,6 +14,10 @@ from typing import Any
 
 from rdkit import Chem, RDLogger
 from rdkit.Chem.MolStandardize import rdMolStandardize
+from rdkit.Chem.rdEnumerateStereoisomers import (
+    StereoEnumerationOptions,
+    StereoisomerEnumerator,
+)
 
 from valence.verdict import digest
 
@@ -34,6 +38,25 @@ CONVENTIONS: dict[str, Any] = {
 }
 CONVENTIONS_DIGEST = digest(CONVENTIONS)
 
+#: What an identity admits and what it refuses. Separate from CONVENTIONS
+#: because a consumer keys stored artifacts on these strings: a change here
+#: invalidates every key that was derived under the old policy, and that has to
+#: be visible as a version rather than inferred from behaviour.
+IDENTITY_POLICY: dict[str, Any] = {
+    "version": "valence-identity-v1",
+    "map_numbers": "removed; labelling, not substance",
+    "refuses": "query atoms, wildcard atoms, enhanced stereo groups, CXSMILES",
+    "stereo": "as the sanitiser assigns it; perception never reorders the output",
+    "idempotent": "canonical output must be its own fixed point",
+    "preserve": "stereo, isotopes, formal charge, radicals, fragments",
+}
+IDENTITY_POLICY_DIGEST = digest(IDENTITY_POLICY)
+
+#: Above this many unassigned centres the readings are not enumerated. The
+#: answer then says so rather than guessing: 2^11 readings per side is already
+#: past the point where an overlap means much.
+MAX_ENUMERATED_CENTRES = 10
+
 
 class ChemistryError(ValueError):
     """An input could not be perceived under the pinned conventions."""
@@ -46,6 +69,8 @@ class Identity:
     smiles: str
     formula: str
     charge: int
+    specified_stereo: bool = False
+    unspecified_stereo: bool = False
 
     def __str__(self) -> str:
         return self.smiles
@@ -82,16 +107,85 @@ def identity(smiles: str) -> Identity:
 
     No salt stripping, no neutralisation, no tautomer merging. Atom map numbers
     are the one exception: they are labelling, not substance.
+
+    Three admissions are refused rather than silently resolved, because each
+    would answer a question nobody asked. A wildcard or query atom is not a
+    substance and cannot be reasoned about as one. An enhanced stereo group
+    says "one of these epimers" and canonicalising it quietly picks one. And a
+    spelling that is not its own fixed point gives one substance two keys,
+    which is how a stock snapshot stops matching itself.
     """
     mol = _mol(smiles)
+    # The SMILES parser expresses a query only as the wildcard; richer query
+    # syntax ([c,n], [#6;R]) fails to parse and `_mol` has already refused it.
+    if any(atom.GetAtomicNum() == 0 for atom in mol.GetAtoms()):
+        raise ChemistryError(f"Query and wildcard atoms are not substances: {smiles!r}")
+    if mol.GetStereoGroups() or "|" in smiles:
+        raise ChemistryError(f"Enhanced stereo and CXSMILES are outside identity: {smiles!r}")
     stripped = Chem.Mol(mol)
     for atom in stripped.GetAtoms():
         atom.SetAtomMapNum(0)
-    canonical = Chem.MolToSmiles(stripped, isomericSmiles=True, canonical=True)
+    # FindPotentialStereo mutates its argument: on a fused ring it reorders the
+    # stereo descriptors, and a MolToSmiles afterwards emits a different, still
+    # idempotent spelling that plain RDKit never produces. The copy is what
+    # keeps that side effect out of the canonical string.
+    found = list(Chem.FindPotentialStereo(Chem.Mol(stripped)))
     charge = Chem.GetFormalCharge(stripped)
+    canonical = Chem.MolToSmiles(stripped, isomericSmiles=True, canonical=True)
+    again = Chem.MolFromSmiles(canonical)
+    if again is None:
+        raise ChemistryError(f"RDKit rejected its own canonical output for {smiles!r}")
+    # Never fired on the pinned corpus. It is here for the RDKit version that
+    # makes it fire, so that becomes a loud error and not a silent rekeying.
+    if Chem.MolToSmiles(again, isomericSmiles=True, canonical=True) != canonical:
+        raise ChemistryError(f"Canonical form is not a fixed point for {smiles!r}")
     return Identity(
-        smiles=canonical, formula=hill_formula(composition(canonical), charge), charge=charge
+        smiles=canonical,
+        formula=hill_formula(composition(canonical), charge),
+        charge=charge,
+        specified_stereo=any(str(centre.specified) == "Specified" for centre in found),
+        unspecified_stereo=any(str(centre.specified) == "Unspecified" for centre in found),
     )
+
+
+def stereo_relation(left: str, right: str) -> str:
+    """How two identities relate stereochemically.
+
+    `exact` and `different` are decisions. `compatible_missing_stereo` says one
+    side left a centre unspecified and the other's assignment is among the
+    readings that leaves open, which is weaker than agreement and must not be
+    read as it. `indeterminate` means too many centres were unassigned to
+    enumerate, which is a limit of this procedure and not a finding.
+    """
+    first, second = identity(left), identity(right)
+    if first.smiles == second.smiles:
+        return "exact"
+    left_mol, right_mol = _mol(first.smiles), _mol(second.smiles)
+    flat_left, flat_right = Chem.Mol(left_mol), Chem.Mol(right_mol)
+    Chem.RemoveStereochemistry(flat_left)
+    Chem.RemoveStereochemistry(flat_right)
+    if Chem.MolToSmiles(flat_left) != Chem.MolToSmiles(flat_right):
+        return "different"
+    if not (first.unspecified_stereo or second.unspecified_stereo):
+        return "different"
+    unassigned = max(
+        sum(
+            str(centre.specified) == "Unspecified"
+            for centre in Chem.FindPotentialStereo(Chem.Mol(mol))
+        )
+        for mol in (left_mol, right_mol)
+    )
+    if unassigned > MAX_ENUMERATED_CENTRES:
+        return "indeterminate"
+    options = StereoEnumerationOptions(onlyUnassigned=True, unique=True, maxIsomers=1024)
+    readings = [
+        {
+            Chem.MolToSmiles(isomer, isomericSmiles=True)
+            for isomer in StereoisomerEnumerator(mol, options=options)
+        }
+        for mol in (left_mol, right_mol)
+    ]
+    return "compatible_missing_stereo" if readings[0] & readings[1] else "different"
 
 
 #: Element symbol paired with its isotope label; 0 means natural abundance.
