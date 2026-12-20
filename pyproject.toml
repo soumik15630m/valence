@@ -10,7 +10,7 @@ readme = "README.md"
 license = "Apache-2.0"
 license-files = ["LICENSE"]
 requires-python = ">=3.11"
-dependencies = ["rdkit"]
+dependencies = ["rdkit", "rdchiral"]
 keywords = ["chemistry", "cheminformatics", "reasoning", "retrosynthesis", "rdkit"]
 classifiers = [
     "Development Status :: 3 - Alpha",

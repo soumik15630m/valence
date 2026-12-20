@@ -314,6 +314,19 @@ chemoselectivity. So L2 refutes only about the proposed *species*:
   question, not a defect.
 - `L2.transformation.group_delta` (**estimate**) - what the step consumes and
   installs.
+- `L2.transformation.bond_edits` (**observation**) - which bonds a supplied atom
+  map says formed, broke or changed order, and where formal charge moved. The
+  map names every atom, so the answer is complete where the map is, which is why
+  it exists beside `group_delta`. Never a mechanism: the map says which atom
+  became which, not how.
+
+`L2.templates` extracts the retro template a mapped reaction encodes and applies
+one to a product. Both are chemical operations - the answer depends only on the
+SMARTS, never on which model proposed it - so the pinned application settings
+live here rather than with any consumer. Nothing in that module refutes: a
+template that does not apply is a statement about the template. Choosing which
+template to try, binding it to a checkpoint and deciding what a successful
+replay establishes are deliberately absent.
 
 Cross-step observations live in `assess_route_compatibility`, which reports
 protecting-group installation and removal points and persistent groups. It

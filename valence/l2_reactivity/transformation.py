@@ -14,7 +14,10 @@ from collections import Counter
 from collections.abc import Sequence
 from typing import Any
 
+from rdkit import Chem
+
 from valence.l0_perception.groups import occurrences, perceive, protecting_groups
+from valence.l1_conservation.balance import map_validity
 from valence.ruleset import SCOPE_RULESET, rule
 from valence.verdict import Verdict
 
@@ -28,6 +31,65 @@ DELTA_SCOPE = (
     "the encoded set is small and a change it does not name may still have "
     "occurred. " + SCOPE_RULESET
 )
+
+
+def bond_edits(mapped_reaction: str) -> dict[str, Any]:
+    """Which bonds the map says formed, broke or changed order, and where charge moved.
+
+    This is what an atom map is actually good for. `group_delta` sees the same
+    step through the encoded group patterns and so can only report changes
+    those patterns name; a map names every atom, so the bond-level answer is
+    complete where the map is, which is why both exist.
+
+    Explicit hydrogens leave the question open rather than answered: a reaction
+    written with some hydrogens drawn and others implicit gives a bond set that
+    is not comparable across the arrow.
+
+    Bonds and formal charges under the supplied map, nothing more. Never a
+    mechanism: the map says which atom became which, not how, and an atom the
+    product does not carry may have left in an unlisted by-product.
+    """
+    validity = map_validity(mapped_reaction)
+    if validity["status"] != "valid":
+        return validity
+    left, right = mapped_reaction.split(">>")
+    reactants, products = Chem.MolFromSmiles(left), Chem.MolFromSmiles(right)
+    if any(a.GetAtomicNum() == 1 for m in (reactants, products) for a in m.GetAtoms()):
+        return {"status": "outside_scope", "reason": "explicit_hydrogen_in_a_mapped_reaction"}
+    if any(not a.GetAtomMapNum() for a in reactants.GetAtoms()):
+        return {"status": "incomplete", "reason": "unmapped_reactant_atoms"}
+
+    def bonds(mol: Chem.Mol) -> dict[tuple[int, int], str]:
+        return {
+            tuple(  # type: ignore[misc]
+                sorted((b.GetBeginAtom().GetAtomMapNum(), b.GetEndAtom().GetAtomMapNum()))
+            ): str(b.GetBondType())
+            for b in mol.GetBonds()
+        }
+
+    before, after = bonds(reactants), bonds(products)
+    left_atoms = {a.GetAtomMapNum(): a for a in reactants.GetAtoms()}
+    right_atoms = {a.GetAtomMapNum(): a for a in products.GetAtoms()}
+    return {
+        "status": "observed",
+        "formed": [{"maps": list(k), "order": after[k]} for k in sorted(after.keys() - before)],
+        "broken": [{"maps": list(k), "order": before[k]} for k in sorted(before.keys() - after)],
+        "order_changed": [
+            {"maps": list(k), "before": before[k], "after": after[k]}
+            for k in sorted(before.keys() & after.keys())
+            if before[k] != after[k]
+        ],
+        "reactant_atoms_absent_from_product": sorted(left_atoms.keys() - right_atoms.keys()),
+        "formal_charge_changes": [
+            {
+                "map": number,
+                "before": left_atoms[number].GetFormalCharge(),
+                "after": right_atoms[number].GetFormalCharge(),
+            }
+            for number in sorted(right_atoms)
+            if left_atoms[number].GetFormalCharge() != right_atoms[number].GetFormalCharge()
+        ],
+    }
 
 
 def group_delta(product: str, precursors: Sequence[str]) -> dict[str, Any]:

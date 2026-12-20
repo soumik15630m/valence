@@ -177,6 +177,19 @@ def identity(smiles: str) -> Identity:
     )
 
 
+def without_stereo(smiles: str) -> str:
+    """The same connectivity with every stereo assignment dropped.
+
+    Not an identity and never a key: two stereoisomers are different substances
+    and share this string. It names the question "are these the same molecule
+    apart from stereochemistry", which both a flat comparison and a consumer
+    preparing input for a stereo-blind model need to ask the same way.
+    """
+    flat = _mol(identity(smiles).smiles)
+    Chem.RemoveStereochemistry(flat)
+    return str(Chem.MolToSmiles(flat, isomericSmiles=True, canonical=True))
+
+
 def stereo_relation(left: str, right: str) -> str:
     """How two identities relate stereochemically.
 
@@ -190,10 +203,7 @@ def stereo_relation(left: str, right: str) -> str:
     if first.smiles == second.smiles:
         return "exact"
     left_mol, right_mol = _mol(first.smiles), _mol(second.smiles)
-    flat_left, flat_right = Chem.Mol(left_mol), Chem.Mol(right_mol)
-    Chem.RemoveStereochemistry(flat_left)
-    Chem.RemoveStereochemistry(flat_right)
-    if Chem.MolToSmiles(flat_left) != Chem.MolToSmiles(flat_right):
+    if without_stereo(first.smiles) != without_stereo(second.smiles):
         return "different"
     if not (first.unspecified_stereo or second.unspecified_stereo):
         return "different"
@@ -275,14 +285,56 @@ class Species:
         }
 
 
-def _tautomers(mol: Chem.Mol) -> tuple[str, ...]:
+def _tautomer_enumerator() -> rdMolStandardize.TautomerEnumerator:
+    """One enumerator for every tautomer question asked here.
+
+    The bounds change which tautomers are reachable, so two callers using two
+    sets of bounds can disagree about whether one substance is a tautomer of
+    another. They come from the pinned conventions and nowhere else.
+    """
     enumerator = rdMolStandardize.TautomerEnumerator()
     enumerator.SetMaxTautomers(int(CONVENTIONS["max_tautomers"]))
     enumerator.SetMaxTransforms(int(CONVENTIONS["max_transforms"]))
     enumerator.SetRemoveBondStereo(bool(CONVENTIONS["remove_bond_stereo"]))
     enumerator.SetRemoveSp3Stereo(bool(CONVENTIONS["remove_sp3_stereo"]))
-    found = enumerator.Enumerate(mol)
+    return enumerator
+
+
+def _tautomers(mol: Chem.Mol) -> tuple[str, ...]:
+    found = _tautomer_enumerator().Enumerate(mol)
     return tuple(sorted({Chem.MolToSmiles(t) for t in found}))
+
+
+def tautomer_relation(left: str, right: str) -> str:
+    """Whether two substances differ only in where a proton sits.
+
+    Never an identity. A tautomer is a different substance with its own
+    canonical form, and merging the two is exactly what identity-v1 refuses to
+    do; this relation exists so a consumer can say "these differ only in a
+    proton's place" without that becoming a claim that they are the same thing.
+
+    `outside_scope` is returned for a specified stereocentre or an isotope
+    label, because the enumerator may move either and the answer would then be
+    about the enumeration rather than the substance. `indeterminate` means the
+    enumeration hit its pinned bound, which is a limit of this procedure and
+    not a finding about the molecules.
+    """
+    first, second = identity(left), identity(right)
+    if first.smiles == second.smiles:
+        return "exact"
+    representatives: list[str] = []
+    for side in (first, second):
+        mol = _mol(side.smiles)
+        if side.specified_stereo or any(atom.GetIsotope() for atom in mol.GetAtoms()):
+            return "outside_scope"
+        enumerator = _tautomer_enumerator()
+        found = enumerator.Enumerate(mol)
+        if str(found.status) != "Completed":
+            return "indeterminate"
+        representatives.append(
+            str(Chem.MolToSmiles(enumerator.PickCanonical(found), isomericSmiles=True))
+        )
+    return "shared_tautomer" if representatives[0] == representatives[1] else "different_tautomer"
 
 
 def _resonance(mol: Chem.Mol, limit: int = 8) -> tuple[str, ...]:
