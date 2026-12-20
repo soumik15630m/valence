@@ -24,6 +24,7 @@ invisible until it matters.
 
 from __future__ import annotations
 
+import functools
 import re
 import shutil
 import subprocess
@@ -103,12 +104,44 @@ def installed_version() -> str:
     return found.group(1)
 
 
-def available() -> bool:
-    """Whether the pinned version is usable. Never raises, so a caller can ask."""
+#: Dihydrogen at roughly its equilibrium bond length. Small enough that asking
+#: costs nothing, and a real calculation, so the probe exercises the same run
+#: and parse a caller gets rather than a cheaper imitation of them.
+_PROBE_XYZ = "2\nvalence xtb probe\nH 0.000000 0.000000 0.000000\nH 0.000000 0.000000 0.740000\n"
+
+_PROBE_TIMEOUT_SECONDS = 60.0
+
+
+@functools.cache
+def _produces_a_number() -> bool:
+    """Whether this build can finish a calculation, not just report a version.
+
+    Reporting the pinned version is not the same as being the pinned build.
+    Debian's `xtb 6.7.1-3` answers `--version` normally and then dies on a
+    malformed Fortran format descriptor as soon as it prints a property block,
+    so a version check alone admits an xtb that cannot produce any number.
+    Cached because the answer is a property of the installation.
+    """
     try:
-        return installed_version() == PINNED_VERSION
+        run(_PROBE_XYZ, optimise=True, timeout=_PROBE_TIMEOUT_SECONDS)
+    except (XtbUnavailable, XtbFailure):
+        return False
+    return True
+
+
+def available() -> bool:
+    """Whether the pinned program is usable. Never raises, so a caller can ask.
+
+    Usable means a number comes back. A caller that only learns the version
+    matched would treat a broken build as a working one and report its failure
+    as a result about the molecule.
+    """
+    try:
+        if installed_version() != PINNED_VERSION:
+            return False
     except XtbUnavailable:
         return False
+    return _produces_a_number()
 
 
 def require() -> str:

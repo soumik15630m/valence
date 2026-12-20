@@ -43,7 +43,9 @@ from valence.l4_physical.geometry import (
 from valence.ruleset import OPTIONAL_LAYERS, RULES, SUBJECTS
 
 needs_xtb = pytest.mark.skipif(
-    not xtb.available(), reason=f"xtb {xtb.PINNED_VERSION} is not installed"
+    not xtb.available(),
+    reason=f"no working xtb {xtb.PINNED_VERSION}: absent, wrong version, or a build "
+    "that cannot finish a calculation",
 )
 
 # C=C through C=CC=CC=CC=C. Longer conjugation, narrower gap: particle in a box,
@@ -226,6 +228,64 @@ def test_a_version_other_than_the_pinned_one_is_refused(monkeypatch: pytest.Monk
     with pytest.raises(xtb.XtbUnavailable, match="pinned"):
         xtb.require()
     assert xtb.available() is False
+
+
+def test_a_build_that_reports_the_pinned_version_but_cannot_run_is_not_available(
+    monkeypatch: pytest.MonkeyPatch,
+):
+    """Reporting the pinned version is not the same as being the pinned build.
+
+    Debian's xtb 6.7.1-3 answers --version normally and then dies on a malformed
+    Fortran format descriptor. Admitting it on the version alone turns a broken
+    installation into failing chemistry rather than an absent layer.
+    """
+    monkeypatch.setattr(xtb, "installed_version", lambda: xtb.PINNED_VERSION)
+
+    def dies(*_args, **_kwargs):
+        raise xtb.XtbFailure('xtb exited 2: (1x,"("f7.2"%)")')
+
+    monkeypatch.setattr(xtb, "run", dies)
+    xtb._produces_a_number.cache_clear()
+    try:
+        assert xtb.available() is False
+    finally:
+        xtb._produces_a_number.cache_clear()
+
+
+def test_the_probe_asks_for_a_real_calculation_and_not_a_cheaper_imitation(
+    monkeypatch: pytest.MonkeyPatch,
+):
+    """A probe that skipped the parse would pass on the build that breaks in it."""
+    monkeypatch.setattr(xtb, "installed_version", lambda: xtb.PINNED_VERSION)
+    seen: dict = {}
+
+    def record(xyz, **kwargs):
+        seen["xyz"] = xyz
+        seen["optimise"] = kwargs.get("optimise")
+        return object()
+
+    monkeypatch.setattr(xtb, "run", record)
+    xtb._produces_a_number.cache_clear()
+    try:
+        assert xtb.available() is True
+    finally:
+        xtb._produces_a_number.cache_clear()
+    assert seen["optimise"] is True
+    assert seen["xyz"].splitlines()[0].strip() == "2"
+
+
+def test_a_working_installation_is_only_probed_once(monkeypatch: pytest.MonkeyPatch):
+    """The answer is a property of the installation, not of each caller."""
+    monkeypatch.setattr(xtb, "installed_version", lambda: xtb.PINNED_VERSION)
+    calls = []
+    monkeypatch.setattr(xtb, "run", lambda *a, **k: calls.append(1))
+    xtb._produces_a_number.cache_clear()
+    try:
+        assert xtb.available() is True
+        assert xtb.available() is True
+    finally:
+        xtb._produces_a_number.cache_clear()
+    assert len(calls) == 1
 
 
 def test_a_missing_binary_is_reported_and_never_guessed(monkeypatch: pytest.MonkeyPatch):
