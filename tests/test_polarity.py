@@ -30,9 +30,7 @@ WILLIAMSON = (
 )
 WILLIAMSON_STEP = ("CCOc1ccccc1", ("Oc1ccccc1", "CCBr"))
 
-ACYLATION = (
-    "[CH3:1][C:2](=[O:3])[Cl:4].[CH3:5][NH2:6]>>[CH3:1][C:2](=[O:3])[NH:6][CH3:5]"
-)
+ACYLATION = "[CH3:1][C:2](=[O:3])[Cl:4].[CH3:5][NH2:6]>>[CH3:1][C:2](=[O:3])[NH:6][CH3:5]"
 ACYLATION_STEP = ("CNC(C)=O", ("CC(=O)Cl", "CN"))
 
 KNOEVENAGEL = (
@@ -42,14 +40,11 @@ KNOEVENAGEL = (
 KNOEVENAGEL_STEP = ("CC(C)=C(C#N)C#N", ("CC(=O)C", "N#CCC#N"))
 
 DIELS_ALDER = (
-    "[CH2:1]=[CH:2][CH:3]=[CH2:4].[CH2:5]=[CH2:6]"
-    ">>[CH2:1]1[CH:2]=[CH:3][CH2:4][CH2:5][CH2:6]1"
+    "[CH2:1]=[CH:2][CH:3]=[CH2:4].[CH2:5]=[CH2:6]>>[CH2:1]1[CH:2]=[CH:3][CH2:4][CH2:5][CH2:6]1"
 )
 DIELS_ALDER_STEP = ("C1=CCCCC1", ("C=CC=C", "C=C"))
 
-CYCLISATION = (
-    "[OH:1][CH2:2][CH2:3][CH2:4][CH2:5][Br:6]>>[O:1]1[CH2:2][CH2:3][CH2:4][CH2:5]1"
-)
+CYCLISATION = "[OH:1][CH2:2][CH2:3][CH2:4][CH2:5][Br:6]>>[O:1]1[CH2:2][CH2:3][CH2:4][CH2:5]1"
 CYCLISATION_STEP = ("C1CCOC1", ("OCCCCBr",))
 
 # Each case names the attacked and the attacking element, which is the claim.
@@ -116,14 +111,10 @@ def test_the_narrowest_candidate_for_a_refutation_is_still_unknown():
     perceived role, which is the narrowest case a scoped refutation would have
     been built on. The answer is `unknown`, because an empty perception is an
     incomplete table failing to find a site and not a proof that none exists."""
-    [verdict] = check_polar_pair(
-        "CCCCCCCCC", ("CCCC", "CCCCC"), mapped_reaction=ALKANE_COUPLING
-    )
+    [verdict] = check_polar_pair("CCCCCCCCC", ("CCCC", "CCCCC"), mapped_reaction=ALKANE_COUPLING)
     assert verdict.kind == "unknown"
     assert verdict.data["complementary"] == []
-    assessment = assess_reaction(
-        "CCCCCCCCC", ("CCCC", "CCCCC"), mapped_reaction=ALKANE_COUPLING
-    )
+    assessment = assess_reaction("CCCCCCCCC", ("CCCC", "CCCCC"), mapped_reaction=ALKANE_COUPLING)
     assert not assessment.refutations
 
 

@@ -45,17 +45,14 @@ POLAR_PAIR_SCOPE = (
     "pair is not a finding either: the role table is incomplete, and radical, "
     "pericyclic, organometallic and redox bond formation are not encoded in it. "
     "Only bonds formed between atoms from two different precursors are "
-    "examined; intramolecular bond formation is outside this scope. "
-    + SCOPE_REPRESENTED
+    "examined; intramolecular bond formation is outside this scope. " + SCOPE_REPRESENTED
 )
 
 
 def _fragment_of(mol: Chem.Mol) -> dict[int, int]:
     """Atom index to the index of the precursor fragment it belongs to."""
     return {
-        atom: fragment
-        for fragment, atoms in enumerate(Chem.GetMolFrags(mol))
-        for atom in atoms
+        atom: fragment for fragment, atoms in enumerate(Chem.GetMolFrags(mol)) for atom in atoms
     }
 
 

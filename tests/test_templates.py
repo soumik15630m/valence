@@ -26,9 +26,7 @@ OXIDATION_SMARTS = "[C:1]-[CH;D2;+0:2]=[O;H0;D1;+0:3]>>[C:1]-[CH2;D2;+0:2]-[OH;D
 # Fischer esterification. The acid oxygen that leaves as water carries map 4 on
 # the left and has no counterpart on the right, so the extracted retro template
 # names an atom its own reactant pattern does not describe.
-ESTERIFICATION = (
-    "[CH3:1][C:2](=[O:3])[OH:4].[CH3:5][OH:6]>>[CH3:1][C:2](=[O:3])[O:6][CH3:5]"
-)
+ESTERIFICATION = "[CH3:1][C:2](=[O:3])[OH:4].[CH3:5][OH:6]>>[CH3:1][C:2](=[O:3])[O:6][CH3:5]"
 
 
 def test_the_template_a_mapped_oxidation_encodes():
@@ -114,9 +112,7 @@ def test_a_retro_template_naming_an_atom_its_reactant_pattern_omits_cannot_repla
     assert extracted["status"] == "extracted"
     smarts = extracted["template"]["reaction_smarts"]
     left, right = smarts.split(">>")
-    orphaned = {
-        t for t in "123456" if f":{t}]" in right and f":{t}]" not in left
-    }
+    orphaned = {t for t in "123456" if f":{t}]" in right and f":{t}]" not in left}
     assert orphaned == {"4"}
 
     got = apply_template(smarts, "CC(=O)OC")
@@ -196,9 +192,7 @@ def test_a_set_the_template_reached_twice_is_reported_twice(monkeypatch):
     """
     from valence.l2_reactivity import templates
 
-    monkeypatch.setattr(
-        templates, "rdchiralRunText", lambda *a, **kw: ["CCCO", "CC.O", "CCCO"]
-    )
+    monkeypatch.setattr(templates, "rdchiralRunText", lambda *a, **kw: ["CCCO", "CC.O", "CCCO"])
     got = templates.apply_template(OXIDATION_SMARTS, "CCC=O")
     assert got["status"] == "applied"
     assert got["proposals"] == [("CCCO",), ("CC", "O"), ("CCCO",)]
@@ -208,9 +202,7 @@ def test_a_set_the_template_reached_twice_is_reported_twice(monkeypatch):
 def test_the_two_views_of_the_outcomes_always_agree(monkeypatch):
     from valence.l2_reactivity import templates
 
-    monkeypatch.setattr(
-        templates, "rdchiralRunText", lambda *a, **kw: ["CCCO", "CC.O", "CCCO"]
-    )
+    monkeypatch.setattr(templates, "rdchiralRunText", lambda *a, **kw: ["CCCO", "CC.O", "CCCO"])
     got = templates.apply_template(OXIDATION_SMARTS, "CCC=O")
     assert set(got["proposals"]) == set(got["precursor_sets"])
     assert len(got["proposals"]) >= len(got["precursor_sets"])
@@ -220,9 +212,7 @@ def test_an_outcome_that_is_not_a_substance_is_reported_not_dropped(monkeypatch)
     """Silently dropping it would make an unusable outcome look like no outcome."""
     from valence.l2_reactivity import templates
 
-    monkeypatch.setattr(
-        templates, "rdchiralRunText", lambda *a, **kw: ["CCCO", "not a molecule"]
-    )
+    monkeypatch.setattr(templates, "rdchiralRunText", lambda *a, **kw: ["CCCO", "not a molecule"])
     got = templates.apply_template(OXIDATION_SMARTS, "CCC=O")
     assert got["proposals"] == [("CCCO",)]
     assert got["unreadable_outcomes"] == [

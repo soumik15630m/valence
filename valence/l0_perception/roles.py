@@ -474,8 +474,7 @@ ROLE_TABLE: dict[str, Any] = {
     "version": ROLE_TABLE_VERSION,
     "centre": "the first atom of each SMARTS",
     "sites": [
-        {"name": s.name, "role": s.role, "smarts": s.smarts, "parent": s.parent}
-        for s in SITE_LIST
+        {"name": s.name, "role": s.role, "smarts": s.smarts, "parent": s.parent} for s in SITE_LIST
     ],
 }
 ROLE_TABLE_DIGEST = digest(ROLE_TABLE)

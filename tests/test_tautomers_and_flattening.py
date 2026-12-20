@@ -164,9 +164,7 @@ def test_bond_order_changes_are_separate_from_bonds_made_and_broken():
     assert got["status"] == "observed"
     assert got["formed"] == []
     assert got["broken"] == []
-    assert got["order_changed"] == [
-        {"maps": [1, 2], "before": "DOUBLE", "after": "SINGLE"}
-    ]
+    assert got["order_changed"] == [{"maps": [1, 2], "before": "DOUBLE", "after": "SINGLE"}]
 
 
 def test_an_enumeration_that_cannot_finish_is_indeterminate_not_different(monkeypatch):
