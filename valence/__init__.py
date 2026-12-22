@@ -2,6 +2,10 @@
 
 It reports what is inconsistent with a reaction claim and what it cannot
 decide. It never reports that a reaction works.
+
+Everything a consumer needs is re-exported here. A consumer that imports a
+layer module instead is bound to this package's internal shape, and the layers
+move: `__all__` is the contract, and it is enforced by `tests/test_architecture`.
 """
 
 from valence.engine import (
@@ -12,6 +16,7 @@ from valence.engine import (
     compute_physical,
     describe_molecule,
 )
+from valence.l0_perception.groups import PROTECTING_GROUPS
 from valence.l0_perception.roles import profile as perceive_reactive_sites
 from valence.l0_perception.species import (
     CONVENTIONS,
@@ -35,9 +40,10 @@ from valence.l2_reactivity.templates import (
     extract_template,
 )
 from valence.l2_reactivity.transformation import assess_route_compatibility, bond_edits
+from valence.l4_physical.xtb import PINNED_VERSION as XTB_PINNED_VERSION
 from valence.l5_learned.conformal import Calibration
-from valence.ruleset import RULES, RULESET_VERSION
-from valence.verdict import BOUNDARY_VERSION, Assessment, Verdict
+from valence.ruleset import MAX_FALSE_REFUTATION, RULES, RULESET_VERSION
+from valence.verdict import BOUNDARY_VERSION, Assessment, Verdict, digest
 
 __all__ = [
     "BOUNDARY_VERSION",
@@ -45,10 +51,13 @@ __all__ = [
     "CONVENTIONS_DIGEST",
     "IDENTITY_POLICY",
     "IDENTITY_POLICY_DIGEST",
+    "MAX_FALSE_REFUTATION",
+    "PROTECTING_GROUPS",
     "RULES",
     "RULESET_VERSION",
     "TEMPLATE_SETTINGS",
     "TEMPLATE_SETTINGS_DIGEST",
+    "XTB_PINNED_VERSION",
     "Assessment",
     "Calibration",
     "ChemistryError",
@@ -64,6 +73,7 @@ __all__ = [
     "compute_physical",
     "deficit",
     "describe_molecule",
+    "digest",
     "elements",
     "extract_template",
     "heavy_atoms",
