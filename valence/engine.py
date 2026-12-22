@@ -284,7 +284,7 @@ def assess_route(
     """Assess each step of a route independently.
 
     Per-step assessment is not route assessment. The cross-step observations
-    live in `valence.l2_reactivity.transformation.assess_route_compatibility`, which this does not
+    live in `valence.assess_route_compatibility`, which this does not
     call: a caller wanting both asks for both.
     """
     out: list[Assessment] = []

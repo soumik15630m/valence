@@ -45,6 +45,12 @@ def canonical(payload: Any) -> bytes:
 
 
 def digest(payload: Any) -> str:
+    """The content address of a payload, over its canonical bytes.
+
+    Published because a consumer binding evidence to an assessment has to key it
+    the same way this engine does; two digest rules over one payload would mean
+    two answers to "is this the same record".
+    """
     return hashlib.sha256(canonical(payload)).hexdigest()
 
 

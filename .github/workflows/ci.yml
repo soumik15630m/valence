@@ -29,3 +29,24 @@ jobs:
         run: sudo apt-get update -qq && sudo apt-get install -y -qq xtb || true
       - run: xtb --version || echo "xtb absent; L4 tests will skip"
       - run: python -m pytest -q -rs
+
+  # The suite proves the source works. This proves the artifact does: it builds
+  # the wheel, installs it where no source tree exists, and exercises the
+  # published surface from outside the checkout. A module or data file the wheel
+  # fails to carry is invisible to every other job here.
+  wheel:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: python -m pip install --upgrade pip build
+      - run: python -m build --wheel --outdir dist
+      - name: install the artifact, with its declared dependencies and nothing else
+        run: |
+          python -m venv /tmp/consumer
+          /tmp/consumer/bin/python -m pip install --upgrade pip
+          /tmp/consumer/bin/python -m pip install dist/*.whl
+      - name: use it as a consumer would, from outside the checkout
+        run: cd /tmp && /tmp/consumer/bin/python "$GITHUB_WORKSPACE/scripts/check_wheel_install.py"

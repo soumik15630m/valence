@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import ast
 import pathlib
+import sys
 
 import pytest
 
@@ -48,6 +49,7 @@ LAYER_PACKAGES = (
 
 #: The whole supported surface. Growing it is a deliberate act, not a drift.
 PUBLIC_API = {
+    "__version__",
     "BOUNDARY_VERSION",
     "CONVENTIONS",
     "CONVENTIONS_DIGEST",
@@ -176,3 +178,91 @@ def test_the_public_surface_is_exactly_what_is_declared():
 def test_the_package_ships_a_typing_marker():
     """The library is fully typed; without the marker a consumer gets none of it."""
     assert (ROOT / "py.typed").exists()
+
+
+# --- standing on its own ----------------------------------------------------
+
+#: Everything `valence` may import besides the standard library and itself.
+#: Both are declared in pyproject and exercised by this suite, so a third entry
+#: here is a new dependency and should be argued for in a review, not noticed
+#: later by a consumer whose install broke.
+PERMITTED_THIRD_PARTY = frozenset({"rdkit", "rdchiral"})
+
+#: Packages that consume this engine. Naming one in library code would invert
+#: the dependency: a consumer may depend on the engine, never the reverse.
+CONSUMERS = frozenset({"chemlab"})
+
+
+def third_party_imports(path: pathlib.Path) -> set[str]:
+    tree = ast.parse(path.read_text(encoding="utf-8"))
+    found: set[str] = set()
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Import):
+            found.update(alias.name.split(".")[0] for alias in node.names)
+        elif isinstance(node, ast.ImportFrom) and node.module and not node.level:
+            found.add(node.module.split(".")[0])
+    return {name for name in found if name not in sys.stdlib_module_names}
+
+
+def test_the_library_imports_nothing_but_its_declared_dependencies():
+    """An undeclared import works here and fails in a consumer's clean install."""
+    for path in modules():
+        extra = third_party_imports(path) - PERMITTED_THIRD_PARTY - {"valence"}
+        assert not extra, f"{path.relative_to(ROOT.parent)} imports undeclared {sorted(extra)}"
+
+
+def test_no_module_imports_a_consumer_of_this_engine():
+    """The dependency runs one way. ChemLab consumes Valence; Valence knows nothing of it.
+
+    Naming a consumer in library code would make the engine unusable without it
+    and would let a consumer's conventions decide chemistry here, which is the
+    arrangement both projects exist to avoid.
+    """
+    for path in modules():
+        named = third_party_imports(path) & CONSUMERS
+        assert not named, f"{path.relative_to(ROOT.parent)} imports a consumer: {sorted(named)}"
+
+
+def test_the_declared_dependencies_are_the_ones_actually_imported():
+    """A dependency nobody imports is a dependency nobody is testing."""
+    declared = set()
+    text = (ROOT.parent / "pyproject.toml").read_text(encoding="utf-8")
+    inside = text.split("dependencies = [", 1)[1].split("]", 1)[0]
+    for part in inside.split(","):
+        name = part.strip().strip('"').strip()
+        if name:
+            declared.add(name.split(">")[0].split("=")[0].split("[")[0])
+    assert declared == set(PERMITTED_THIRD_PARTY), (
+        f"pyproject declares {sorted(declared)}, this file permits {sorted(PERMITTED_THIRD_PARTY)}"
+    )
+    used: set[str] = set()
+    for path in modules():
+        used |= third_party_imports(path) - {"valence"}
+    assert used == declared, f"declared {sorted(declared)} but import {sorted(used)}"
+
+
+def test_the_readme_documents_exactly_the_published_api():
+    """A published surface a reader cannot find is not published.
+
+    The table is the consumer-facing half of `__all__`, so it rots the moment
+    an export is added without a row. Checked by name rather than by prose: what
+    each name answers is for a human, that it is listed is for this test.
+    """
+    import re
+
+    import valence
+
+    readme = (ROOT.parent / "README.md").read_text(encoding="utf-8")
+    section = readme.split("## The published API", 1)
+    assert len(section) == 2, "the README has no published-API section"
+    body = section[1].split("\n## ", 1)[0]
+    table = [line for line in body.splitlines() if line.startswith("| `")]
+    assert table, "the published-API section has no table"
+    # Only the first cell names exports; the second is prose about them.
+    documented = {
+        name for line in table for name in re.findall(r"`([A-Za-z_]\w*)`", line.split("|")[1])
+    }
+    missing = sorted(set(valence.__all__) - documented)
+    stale = sorted(documented - set(valence.__all__))
+    assert not missing, f"exported but undocumented: {missing}"
+    assert not stale, f"documented but not exported: {stale}"

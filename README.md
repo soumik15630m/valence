@@ -85,6 +85,58 @@ the difference between two different atom sets is not a reaction energy.
 No rule in L4 may refute anything, and a test enforces that. What the layer
 computes sits beside the verdicts and never over them.
 
+## Installing
+
+Not published to an index. Install it from the repository, pinning the commit
+you tested against:
+
+```
+pip install "valence-chem @ git+https://github.com/soumik15630m/valence.git@<commit>"
+```
+
+`rdkit` and `rdchiral` come with it, and they are the only runtime dependencies.
+`tests/test_architecture.py` fails if a third one appears, because an undeclared
+import works in this tree and breaks in yours. L4 additionally needs an `xtb`
+binary on PATH; without one the layer reports that it is unavailable and
+nothing else is affected.
+
+## The published API
+
+`from valence import <name>`. These names are the whole contract, and
+`__all__` is enforced against this list by `tests/test_architecture.py`. Reach
+past them into a layer module and you are depending on an internal shape that
+moves.
+
+| name | answers |
+| --- | --- |
+| `assess_reaction` | is a proposed transformation inconsistent with an encoded rule? |
+| `assess_route` | the same, each step independently |
+| `assess_molecule` | can this species exist, with no transformation claimed? |
+| `assess_mixture` | are these components independent of one another? |
+| `assess_route_compatibility` | cross-step observations a per-step pass cannot make |
+| `Assessment`, `Verdict` | the result envelope and one rule's finding |
+| `BOUNDARY_VERSION` | the one compatibility obligation a consumer must check |
+| `RULES`, `RULESET_VERSION` | the rule registry and its version |
+| `MAX_FALSE_REFUTATION` | the measured bound a rule must meet to refute |
+| `identity`, `Identity` | the exact citable identity of a species |
+| `IDENTITY_POLICY`, `IDENTITY_POLICY_DIGEST` | what identity admits and refuses |
+| `CONVENTIONS`, `CONVENTIONS_DIGEST` | the pinned perception settings |
+| `ChemistryError` | raised for an input that cannot be perceived |
+| `elements`, `heavy_atoms` | which elements a species has, and how many atoms |
+| `without_stereo` | the same connectivity with stereo dropped, never a key |
+| `stereo_relation`, `tautomer_relation` | how two identities relate |
+| `deficit` | element-isotope pairs the product needs and nothing supplies |
+| `map_validity`, `bond_edits` | whether an atom map is self-consistent, and what it says |
+| `extract_template`, `apply_template` | the retro template a mapped reaction encodes, and its replay |
+| `TEMPLATE_SETTINGS`, `TEMPLATE_SETTINGS_DIGEST` | the pinned application settings |
+| `perceive_reactive_sites` | a reportable perception record for one species |
+| `describe_molecule` | computed descriptors, each labelled by kind |
+| `compute_physical`, `XTB_PINNED_VERSION` | L4 energies and the pinned program version |
+| `Calibration` | conformal scores from held-out labelled examples |
+| `PROTECTING_GROUPS` | the encoded group patterns |
+| `digest` | the content address a consumer must key evidence by |
+| `__version__` | this library's version |
+
 ## Why verdict kinds, not scores
 
 Averaging heterogeneous evidence into one plausibility number destroys the

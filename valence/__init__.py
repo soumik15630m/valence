@@ -8,6 +8,10 @@ layer module instead is bound to this package's internal shape, and the layers
 move: `__all__` is the contract, and it is enforced by `tests/test_architecture`.
 """
 
+#: The library's own version, and the single place it is written. setuptools
+#: reads this attribute, so the distribution and the import can never disagree.
+__version__ = "0.2.0"
+
 from valence.engine import (
     assess_mixture,
     assess_molecule,
@@ -46,6 +50,7 @@ from valence.ruleset import MAX_FALSE_REFUTATION, RULES, RULESET_VERSION
 from valence.verdict import BOUNDARY_VERSION, Assessment, Verdict, digest
 
 __all__ = [
+    "__version__",
     "BOUNDARY_VERSION",
     "CONVENTIONS",
     "CONVENTIONS_DIGEST",

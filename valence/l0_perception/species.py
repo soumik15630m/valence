@@ -249,10 +249,20 @@ def composition(smiles: str) -> Counter[Element]:
 
 
 def elements(smiles: str) -> frozenset[str]:
+    """Which elements a species contains, by symbol, ignoring how many.
+
+    Isotope labels are dropped here: `composition` keeps the counts and the
+    labels for anything that has to account for atoms.
+    """
     return frozenset(symbol for symbol, _ in composition(smiles))
 
 
 def heavy_atoms(smiles: str) -> int:
+    """How many non-hydrogen atoms a species has, across every fragment.
+
+    A size, never a measure of how much of a target a precursor accounts for:
+    a salt counts its counterion, and a protecting group counts too.
+    """
     return _mol(smiles).GetNumHeavyAtoms()
 
 

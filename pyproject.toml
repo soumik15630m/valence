@@ -1,10 +1,12 @@
 [build-system]
-requires = ["setuptools>=68"]
+# 77, not 68: PEP 639 (`license` as an SPDX string, `license-files` under
+# [project]) is rejected as invalid config by anything older.
+requires = ["setuptools>=77"]
 build-backend = "setuptools.build_meta"
 
 [project]
 name = "valence-chem"
-version = "0.2.0"
+dynamic = ["version"]
 description = "A chemistry reasoning engine that refutes reaction claims and reports what it cannot decide"
 readme = "README.md"
 license = "Apache-2.0"
@@ -24,6 +26,10 @@ classifiers = [
 
 [project.optional-dependencies]
 dev = ["pytest", "ruff", "mypy", "hypothesis"]
+
+[tool.setuptools.dynamic]
+# One source of truth: valence.__version__.
+version = {attr = "valence.__version__"}
 
 [tool.setuptools.packages.find]
 include = ["valence*"]

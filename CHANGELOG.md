@@ -93,8 +93,35 @@ breaking change for anyone who stored a verdict.
 - An architecture test enforcing that a layer imports only from layers below
   it, that `valence.verdict` depends on nothing, and that the public surface is
   exactly what is declared.
+- **The names a consumer previously had to reach inside a layer module for**:
+  `PROTECTING_GROUPS`, `XTB_PINNED_VERSION`, `MAX_FALSE_REFUTATION` and
+  `digest`. Reaching past `__all__` bound a consumer to a layout that moves;
+  these are the contract instead.
+- `__version__`, and it is the single place the version is written: the
+  distribution reads that attribute, so the install and the import cannot
+  disagree.
+- **A table in the README naming every exported name and what it answers**, and
+  a test that it matches `__all__` exactly in both directions. A published
+  surface a reader cannot find is not published, and a table nothing checks
+  rots at the first export.
+- **Tests that nothing here depends on a consumer of it**: no module imports
+  `chemlab`, no module imports a third party the distribution does not declare,
+  and every declared dependency is one some module actually imports. The
+  direction of the dependency is now a check rather than a convention.
+- `scripts/check_wheel_install.py` and a CI job that runs it: the wheel is
+  built, installed into an environment holding nothing but its declared
+  dependencies, and exercised from outside the checkout. The suite runs against
+  the source tree, so a module or data file the wheel fails to carry passes
+  every other check here.
 
 ### Fixed
+
+- **The wheel could not be built.** The build requirement said
+  `setuptools>=68`, but the PEP 639 licence declaration this project uses
+  (`license` as an SPDX string, `license-files` under `[project]`) is rejected
+  as invalid configuration by anything older than 77. Nothing had built the
+  artifact, so the suite passing said nothing about whether the library
+  installs.
 
 - **`assess_reaction` returned `error` for every clean reaction.** It ran every
   rule in the ruleset, so from the moment `L3.mixture.reactive_pair` was
