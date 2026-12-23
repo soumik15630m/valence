@@ -19,6 +19,7 @@ from rdkit.Chem.rdEnumerateStereoisomers import (
     StereoisomerEnumerator,
 )
 
+from valence.l0_perception.written_stereo import unrepresentable_trans_rings
 from valence.verdict import digest
 
 RDLogger.DisableLog("rdApp.*")
@@ -42,10 +43,21 @@ CONVENTIONS_DIGEST = digest(CONVENTIONS)
 #: because a consumer keys stored artifacts on these strings: a change here
 #: invalidates every key that was derived under the old policy, and that has to
 #: be visible as a version rather than inferred from behaviour.
+#: The version does not move for the trans-ring refusal, and the reason is that
+#: no identity changed. `preserve` has always said stereo is preserved; silently
+#: canonicalising a trans ring bond away broke that promise, and refusing is how
+#: the stated contract is kept rather than a new contract. Every input still
+#: admitted canonicalises to exactly the string it did before, so no stored key
+#: is stale - the admitted set narrows to what v1 always claimed it was. The
+#: digest does move, which is the signal a consumer binds to.
 IDENTITY_POLICY: dict[str, Any] = {
     "version": "valence-identity-v1",
     "map_numbers": "removed; labelling, not substance",
-    "refuses": "query atoms, wildcard atoms, enhanced stereo groups, CXSMILES",
+    "refuses": (
+        "query atoms, wildcard atoms, enhanced stereo groups, CXSMILES, "
+        "unrepresentable_stereo: a double bond written trans in a ring the "
+        "canonical form cannot carry one in"
+    ),
     "stereo": "as the sanitiser assigns it; perception never reorders the output",
     "idempotent": "canonical output must be its own fixed point",
     "preserve": "stereo, isotopes, formal charge, radicals, fragments",
@@ -129,6 +141,19 @@ def _mol(smiles: str) -> Chem.Mol:
     if mol.GetStereoGroups() or "|" in smiles:
         raise ChemistryError(
             f"Enhanced stereo and CXSMILES are outside identity: {smiles!r}", "outside_identity"
+        )
+    # Canonicalisation drops a ring double bond's configuration below an
+    # eight-membered ring. Where the input wrote trans, the molecule that
+    # survives is a different substance - an isolable one in place of one that
+    # is not - so accepting it would answer about a species nobody proposed.
+    # Refusing is the only honest option: there is no canonical form to give.
+    lost = unrepresentable_trans_rings(smiles)
+    if lost:
+        rings = ", ".join(str(entry["ring_size"]) for entry in lost)
+        raise ChemistryError(
+            f"A double bond written trans in a ring of {rings} cannot be represented, "
+            f"and is not an isolable substance: {smiles!r}",
+            "unrepresentable_stereo",
         )
     return mol
 

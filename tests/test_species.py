@@ -306,3 +306,128 @@ def test_every_entry_point_shares_one_admission_gate(entry, refused):
     """A composition of a wildcard would be a count nobody may read as chemistry."""
     with pytest.raises(ChemistryError):
         entry(refused)
+
+
+# A ring double bond's configuration is reported against whichever neighbours
+# carried a direction flag, which need not be the ring. Admission asks about the
+# ring path, so each of these spells the same two molecules differently.
+RING_PATH_CONFIGURATION = {
+    "marker on the ring, trans": ("C1C/C=C/CCC1", True),
+    "marker on the ring, cis": ("C1C/C=C\\CCC1", False),
+    "marker on the substituent, ring trans": ("C1CC(/C)=C/CCC1", True),
+    "marker on the substituent, ring cis": ("C1C/C=C(/C)CCC1", False),
+    "substituent first, ring trans": ("C(/C)1=C/CCCCC1", True),
+    "substituent first, ring cis": ("C(/C)1=C\\CCCCC1", False),
+    "ring spelled in reverse, trans": ("C(/CCCCC1)=C\\1", True),
+    "backslash spelling, trans": ("C1C\\C=C\\CCC1", True),
+    "mixed markers, cis": ("C1C\\C=C/CCC1", False),
+}
+
+# Accepted, and the canonical form is the answer. The configuration is either
+# preserved, or dropping it says the same thing a different way.
+REPRESENTABLE = {
+    "cis-cycloheptene, cis is the only option": "C1C/C=C\\CCC1",
+    "trans-cyclooctene, above the threshold": "C1CC/C=C/CCC1",
+    "cis-cyclooctene": "C1CC/C=C\\CCC1",
+    "trans-cyclodecene": "C1CCC/C=C/CCCC1",
+    "cycloheptene, configuration unstated": "C1CC=CCCC1",
+    # Markers elsewhere, so the cheap pre-check does not short-circuit: the
+    # ring bond itself states nothing and silence is not a claim of trans.
+    "unstated ring bond beside a stated acyclic one": "C/C=C/CC1CC=CCCC1",
+    "(E)-2-butene, acyclic": "C/C=C/C",
+    "ethylidene-2-methylcyclohexane, exocyclic": "C/C=C1\\CCCCC1C",
+    "benzene": "c1ccccc1",
+    "a plain ester": "CC(=O)OCC",
+}
+
+
+@pytest.mark.parametrize("label", sorted(RING_PATH_CONFIGURATION))
+def test_admission_reads_the_ring_path_not_the_flagged_neighbour(label):
+    smiles, refused = RING_PATH_CONFIGURATION[label]
+    if refused:
+        with pytest.raises(ChemistryError) as caught:
+            identity(smiles)
+        assert caught.value.reason == "unrepresentable_stereo"
+    else:
+        assert identity(smiles).smiles
+
+
+@pytest.mark.parametrize("label", sorted(REPRESENTABLE))
+def test_a_configuration_that_survives_canonicalisation_is_admitted(label):
+    assert identity(REPRESENTABLE[label]).smiles
+
+
+def test_a_trans_ring_bond_is_refused_rather_than_quietly_reshaped():
+    """The refusal exists because the alternative is answering about another
+    substance.
+
+    Canonicalisation turns trans-cycloheptene into cycloheptene, which is
+    isolable, so accepting the input would have the engine assess a molecule
+    nobody proposed. There is no canonical form to give, so admission refuses.
+    """
+    with pytest.raises(ChemistryError) as caught:
+        identity("C1C/C=C/CCC1")
+    assert caught.value.reason == "unrepresentable_stereo"
+    assert "trans" in str(caught.value)
+    assert "7" in str(caught.value)
+    # The molecule it would otherwise have become is itself perfectly ordinary.
+    assert identity("C1CC=CCCC1").smiles == "C1=CCCCCC1"
+
+
+def test_the_refusal_reaches_every_entry_point_that_needs_an_identity():
+    """Admission is one gate, so nothing downstream has to repeat the check."""
+    from valence import assess_mixture, assess_molecule, assess_reaction, without_stereo
+
+    written = "C1C/C=C/CCC1"
+    for call in (
+        lambda: assess_molecule(written),
+        lambda: assess_reaction(written, ["C1CC=CCCC1"]),
+        lambda: assess_reaction("C1CC=CCCC1", [written]),
+        lambda: assess_mixture([written, "CCO"]),
+        lambda: without_stereo(written),
+        lambda: species(written),
+    ):
+        with pytest.raises(ChemistryError) as caught:
+            call()
+        assert caught.value.reason == "unrepresentable_stereo"
+
+
+def test_a_smaller_ring_is_refused_too():
+    for smiles in ("C1/C=C/CCC1", "C1/C=C/CC1"):
+        with pytest.raises(ChemistryError):
+            identity(smiles)
+
+
+def test_a_fused_bond_is_judged_by_the_ring_that_constrains_it():
+    """The smallest ring holding the bond, not the largest.
+
+    At the fusion of a six- and an eight-membered ring the six-ring
+    continuations cannot be trans whatever the eight-ring could accommodate.
+    Reading the largest would admit it on the strength of a ring that is not the
+    constraint.
+    """
+    with pytest.raises(ChemistryError) as caught:
+        identity("C1CC/C2=C(\\CCCCCC2)C1")
+    assert "6" in str(caught.value)
+    assert identity("C1CC/C2=C(/CCCCCC2)C1").smiles
+
+
+def test_the_toolkit_discards_the_configuration_admission_reads():
+    """Why admission reads the written input, pinned against the toolkit.
+
+    RDKit drops the configuration of a ring double bond below an eight-membered
+    ring, which is the whole range where trans is not a substance. If a future
+    version keeps it, this fails and the written-input parse can go.
+    """
+    cis = Chem.MolFromSmiles("C1C/C=C\\CCC1")
+    plain = Chem.MolFromSmiles("C1CC=CCCC1")
+    assert Chem.MolToSmiles(cis) == Chem.MolToSmiles(plain) == "C1=CCCCCC1"
+    # Above the threshold it is kept, so admission is not compensating for a
+    # loss that happens everywhere.
+    assert Chem.MolToSmiles(Chem.MolFromSmiles("C1CC/C=C/CCC1")) != Chem.MolToSmiles(
+        Chem.MolFromSmiles("C1CC/C=C\\CCC1")
+    )
+
+
+def test_the_policy_names_the_refusal():
+    assert "unrepresentable_stereo" in IDENTITY_POLICY["refuses"]

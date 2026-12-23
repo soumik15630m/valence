@@ -22,7 +22,6 @@ from valence.l2_reactivity.structure import (
     bridgehead_cycle_sizes,
     check_isolable,
     structural_report,
-    trans_ring_alkenes,
 )
 from valence.l2_reactivity.transformation import (
     assess_route_compatibility,
@@ -106,8 +105,6 @@ NOT_ISOLABLE = {
     "cycloheptyne": ("C1CCC#CCC1", "strained_ring_alkyne"),
     "cyclohexyne": ("C1CCC#CC1", "strained_ring_alkyne"),
     "cyclobutadiene": ("C1=CC=C1", "antiaromatic_four_ring"),
-    "trans-cycloheptene": ("C1C/C=C/CCC1", "trans_ring_alkene"),
-    "trans-cyclohexene": ("C1/C=C/CCC1", "trans_ring_alkene"),
 }
 
 
@@ -326,103 +323,3 @@ def test_the_anti_bredt_scope_says_cages_are_excluded():
 # A ring double bond's configuration is reported against whichever neighbours
 # carried a direction flag, which need not be the ring. Strain is a property of
 # the ring path, so each of these spells the same two molecules differently.
-RING_PATH_CONFIGURATION = {
-    "marker on the ring, trans": ("C1C/C=C/CCC1", True),
-    "marker on the ring, cis": ("C1C/C=C\\CCC1", False),
-    "marker on the substituent, ring trans": ("C1CC(/C)=C/CCC1", True),
-    "marker on the substituent, ring cis": ("C1C/C=C(/C)CCC1", False),
-    "substituent first, ring trans": ("C(/C)1=C/CCCCC1", True),
-    "substituent first, ring cis": ("C(/C)1=C\\CCCCC1", False),
-    "ring spelled in reverse, trans": ("C(/CCCCC1)=C\\1", True),
-}
-
-
-@pytest.mark.parametrize("label", sorted(RING_PATH_CONFIGURATION))
-def test_the_finding_reads_the_ring_path_not_the_flagged_neighbour(label):
-    smiles, strained = RING_PATH_CONFIGURATION[label]
-    assert bool(trans_ring_alkenes(smiles)) is strained, label
-
-
-def test_an_unstated_ring_configuration_is_not_a_finding():
-    """Silence is not a claim of trans, and refuting it would refute cycloheptene."""
-    assert trans_ring_alkenes("C1CC=CCCC1") == []
-    assert trans_ring_alkenes("C1=CCCCC1") == []
-    assert check_isolable("C1CC=CCCC1", ("C",))[0].kind == "consistency"
-
-
-def test_an_exocyclic_double_bond_is_outside_the_finding():
-    """E/Z on an exocyclic alkene describes substituents, not ring strain.
-
-    Ethylidene-2-methylcyclohexane states a configuration and one of its alkene
-    carbons is in a six-ring, so a finding that asked whether either end sits in
-    a small ring would refute it. Both ends have to.
-    """
-    assert trans_ring_alkenes("C(=C/C)1CCCCC1") == []
-    assert trans_ring_alkenes("C/C=C1\\CCCCC1C") == []
-    assert trans_ring_alkenes("C/C=C/C") == []
-
-
-def test_a_fused_bond_is_judged_by_the_ring_that_constrains_it():
-    """The smallest ring holding the bond, not the largest.
-
-    At the fusion of a six- and an eight-membered ring, the six-ring
-    continuations cannot be trans whatever the eight-ring could accommodate, so
-    the finding has to read the six. Reading the largest would let it through on
-    the strength of a ring that is not the constraint.
-    """
-    found = trans_ring_alkenes("C1CC/C2=C(\\CCCCCC2)C1")
-    assert [entry["ring_size"] for entry in found] == [6]
-    assert trans_ring_alkenes("C1CC/C2=C(/CCCCCC2)C1") == []
-
-
-def test_the_finding_reports_the_ring_it_measured():
-    found = trans_ring_alkenes("C1C/C=C/CCC1")
-    assert len(found) == 1
-    assert found[0]["ring_size"] == 7
-    assert len(found[0]["atoms"]) == 2
-
-
-def test_the_scope_says_an_unstated_configuration_is_excluded():
-    scope = STRUCTURE_SCOPE["trans_ring_alkene"]
-    assert "states the configuration" in scope
-    assert "makes no claim" in scope
-
-
-def test_the_toolkit_discards_the_configuration_this_finding_reads():
-    """Why the finding reads the written input, pinned against the toolkit.
-
-    RDKit drops the configuration of a ring double bond below an eight-membered
-    ring, which is the whole range where trans is not isolable. If a future
-    version keeps it, this fails and the unsanitised parse can go.
-    """
-    trans = Chem.MolFromSmiles("C1C/C=C/CCC1")
-    cis = Chem.MolFromSmiles("C1C/C=C\\CCC1")
-    assert Chem.MolToSmiles(trans) == Chem.MolToSmiles(cis) == "C1=CCCCCC1"
-    assert all(
-        bond.GetStereo() == Chem.BondStereo.STEREONONE
-        for bond in trans.GetBonds()
-        if bond.GetBondType() == Chem.BondType.DOUBLE
-    )
-    # Above the threshold the toolkit does keep it, so the guard is not
-    # compensating for a loss that happens everywhere.
-    assert Chem.MolToSmiles(Chem.MolFromSmiles("C1CC/C=C/CCC1")) != Chem.MolToSmiles(
-        Chem.MolFromSmiles("C1CC/C=C\\CCC1")
-    )
-
-
-def test_canonicalising_before_assessment_defeats_this_finding():
-    """A recorded limitation, not a passing case.
-
-    The finding reads the configuration as written, and identity canonicalisation
-    discards it, so a caller that canonicalises first hands over a species this
-    rule cannot refute. ChemLab does canonicalise first. Closing that is an
-    identity-policy decision and is not made here; until it is made, this is the
-    reach of the rule and the test says so out loud.
-    """
-    from valence import assess_molecule, identity
-
-    written = "C1C/C=C/CCC1"
-    assert assess_molecule(written).outcome == "refuted"
-    canonical = identity(written).smiles
-    assert canonical == "C1=CCCCCC1"
-    assert assess_molecule(canonical).outcome == "consistent"

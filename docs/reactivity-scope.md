@@ -310,33 +310,47 @@ feel. The recommendation remains not to.
 The ruleset moves to 0.9.0. No rule became refuting, so no stored verdict can
 flip to `refuted`.
 
-## trans-Cycloalkenes, and where the finding cannot reach
+## trans-Cycloalkenes: refused at admission, not refuted
 
-`L2.structure.isolable` gains a fourth finding: a double bond written trans
-inside a ring of at most seven atoms. The threshold is the alkyne one and rests
-on the same fact, that trans-cyclooctene is isolable and was resolved into
-enantiomers while trans-cycloheptene dimerises on warming. On the 5,000-row
-reference set it fires on nothing, so the rule's bound is unchanged at 1
-refutation and a 95% upper bound of 0.00095.
+This was first built as a fourth finding in `L2.structure.isolable` and then
+moved, because the finding and the fix were the same check in the wrong place.
 
-Two things about it are worth stating plainly rather than leaving in the code.
+The fact it rests on: RDKit discards a ring double bond's configuration below an
+eight-membered ring. `C1C/C=C/CCC1` and `C1C/C=C\CCC1` both become
+`C1=CCCCCC1`, so trans- and cis-cycloheptene arrive as one molecule with one
+identity, and `specified_stereo` reads false for an input that stated it. That
+is precisely the range where trans is not isolable, so what canonicalisation
+produces is not a different spelling of the proposed species - it is a different
+substance, and an isolable one in place of one that is not.
 
-The finding reads the SMILES as written, which no other finding does. RDKit
-discards the configuration of a ring double bond below an eight-membered ring:
-`C1C/C=C/CCC1` and `C1C/C=C\CCC1` both become `C1=CCCCCC1`, so trans- and
-cis-cycloheptene arrive as one molecule with one identity, and
-`specified_stereo` reads false for an input that specified it. That is precisely
-the range where trans is not isolable, so the configuration is read from the
-written input or it is not read at all.
+As an L2 finding that could not be fixed. A rule reads a species the engine has
+already admitted, and admission is where the configuration was lost: anything
+that canonicalised first - which `reaction_input` in ChemLab does, through
+`stable_identity` - handed the rule a molecule with nothing left to find. The
+finding only fired for a caller passing raw SMILES to `assess_molecule`.
 
-The consequence is that the finding cannot reach a caller that canonicalises
-first, and ChemLab canonicalises first - `reaction_input` passes every species
-through `stable_identity` before the engine sees it. So the rule refutes
-`assess_molecule("C1C/C=C/CCC1")` and does not refute the same species arriving
-as `C1=CCCCCC1`. The reach of the rule today is a library consumer that hands
-over what the model actually wrote.
+So `_mol`, the one admission gate, now refuses it, with reason
+`unrepresentable_stereo`. There is no canonical form to give, and inventing one
+means answering about a substance nobody proposed. Every entry point that needs
+an identity inherits the refusal, and `IDENTITY_POLICY["refuses"]` names it.
 
-Closing that gap means deciding what identity should do with a configuration it
-cannot preserve: accept it as a different molecule, as now, or refuse the input.
-That is an identity-policy decision and it is not taken here. A test records the
-limitation so it cannot be mistaken for a passing case.
+What is not refused is the other half, and the asymmetry is the whole design. A
+ring of seven atoms or fewer admits only the cis geometry, so dropping a cis
+marker says the same thing a different way and loses nothing; refusing both
+would reject the ordinary spelling of ordinary compounds. Only trans is refused,
+and only where the ring cannot hold one. Above the threshold the toolkit keeps
+the configuration and there is nothing to refuse.
+
+The identity policy version does not move. `preserve` has always said stereo is
+preserved; canonicalising a trans ring bond away broke that promise, and
+refusing is how the stated contract is kept rather than a new contract. Every
+input still admitted canonicalises to exactly the string it did before, so no
+stored key is stale - the admitted set narrows to what `valence-identity-v1`
+always claimed it was. The policy digest does move, which is the signal a
+consumer binds to.
+
+The ruleset moves to 0.11.0, and `L2.structure.isolable` is back to three
+encoded findings. Admission runs on every species the engine sees, so the check
+is guarded by a string scan for the two characters that can state a
+configuration: 0.5 microseconds against identity's 876, and the parse behind it
+only runs for the few percent of inputs that carry a marker.

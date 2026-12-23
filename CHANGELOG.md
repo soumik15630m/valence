@@ -93,23 +93,32 @@ breaking change for anyone who stored a verdict.
 - An architecture test enforcing that a layer imports only from layers below
   it, that `valence.verdict` depends on nothing, and that the public surface is
   exactly what is declared.
-- **A fourth encoded finding in `L2.structure.isolable`**: a double bond written
-  trans inside a ring of at most seven atoms. trans-Cyclooctene is isolable and
-  was resolved into enantiomers; trans-cycloheptene dimerises on warming, so the
-  threshold is the cycloalkyne threshold and rests on the same fact. It fires on
-  none of the 5,000 reported reactions, so the rule's measured bound is
-  unchanged at 1 refutation and a 95% upper bound of 0.00095.
+- **Admission refuses a configuration the canonical form cannot carry.** RDKit
+  discards a ring double bond's configuration below an eight-membered ring:
+  `C1C/C=C/CCC1` and `C1C/C=C\CCC1` both became `C1=CCCCCC1`, so trans- and
+  cis-cycloheptene arrived as one molecule and `specified_stereo` read false for
+  an input that stated it. Where the input wrote trans, what survived was not a
+  respelling but a different substance - an isolable one in place of one that is
+  not. `_mol` now refuses it with reason `unrepresentable_stereo`, and every
+  entry point needing an identity inherits that.
 
-  Two limits ship with it, both tested rather than described. It reads the SMILES
-  as written, because RDKit discards a ring double bond's configuration below an
-  eight-membered ring - exactly the range where trans is not isolable - so
-  trans- and cis-cycloheptene otherwise arrive as one molecule. And it therefore
-  cannot reach a caller that canonicalises before assessing, which ChemLab does;
-  the reach today is a consumer that hands over what the model wrote. Closing
-  that is an identity-policy decision and is not taken here.
+  Only trans, and only at or below a seven-membered ring. Such a ring admits
+  only the cis geometry, so dropping a cis marker loses nothing and refusing it
+  would reject the ordinary spelling of ordinary compounds; above the threshold
+  the configuration survives and there is nothing to refuse. It rejects none of
+  the 5,000 reported reactions in the reference set.
 
-  The ruleset moves to **0.10.0**: a claim that was `consistent` can now be
-  `refuted`, so a stored verdict can flip.
+  The policy version does not move. `preserve` has always said stereo is
+  preserved, so refusing is how that promise is kept rather than a new promise,
+  and every input still admitted canonicalises to the string it did before - no
+  stored key is stale. `IDENTITY_POLICY["refuses"]` names the new category, so
+  the policy digest does move.
+
+  This shipped first as a fourth finding in `L2.structure.isolable` and was
+  moved, because a rule reads a species admission has already reshaped: the
+  finding could never fire for a caller that canonicalised first, which is what
+  ChemLab does. The rule is back to three encoded findings and the ruleset moves
+  to **0.11.0**.
 - **The names a consumer previously had to reach inside a layer module for**:
   `PROTECTING_GROUPS`, `XTB_PINNED_VERSION`, `MAX_FALSE_REFUTATION` and
   `digest`. Reaching past `__all__` bound a consumer to a layout that moves;
