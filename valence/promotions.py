@@ -56,10 +56,11 @@ from valence.ruleset import RULES, Rule, Ruleset
 #: a reader can check and re-measure.
 #: Inside the package, not beside it: an installed wheel must be able to decide
 #: whether a rule may refute decisively, so this is code's data, not a document.
-#: Re-measured three times on 2026-12-23: when `L2.structure.isolable` gained a
+#: Re-measured four times on 2026-12-23: when `L2.structure.isolable` gained a
 #: trans-ring finding, when that finding moved to admission and the rule went
-#: back to three, and when admission took on the cumulene and metal-geometry
-#: refusals. A bound measured against a different encoded set does not cover
+#: back to three, when admission took on the cumulene and metal-geometry
+#: refusals, and when the cumulene end test widened past carbon.
+#: A bound measured against a different encoded set does not cover
 #: this one, even where the counts come out the same, and an admission refusal
 #: changes which rows the rules are asked about at all. Every earlier run is
 #: kept beside this one: each is the evidence for the promotion as it stood, and
@@ -67,14 +68,14 @@ from valence.ruleset import RULES, Rule, Ruleset
 MEASUREMENT_FILE = (
     pathlib.Path(__file__).resolve().parent
     / "evaluation"
-    / "false-refutation-2026-12-23-ruleset-0.12.0.json"
+    / "false-refutation-2026-12-23-ruleset-0.13.0.json"
 )
 
 #: The set both promotions rest on, named precisely enough to repeat.
 REFERENCE_SET = (
     "lowe-identity-v1-2026-10-31 reported reactions, every 331st clean row, "
     "first 5000; measured by ChemLab scripts/measure_valence_false_refutation.py "
-    "and recorded in valence/evaluation/false-refutation-2026-12-23-ruleset-0.12.0.json"
+    "and recorded in valence/evaluation/false-refutation-2026-12-23-ruleset-0.13.0.json"
 )
 
 #: The rules this engine claims a measured false-refutation rate for. Naming

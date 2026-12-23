@@ -164,11 +164,49 @@ breaking change for anyone who stored a verdict.
 
   Neither class is live in the pinned artifacts. No `@SP`, `@TB` or `@OH` in the
   255,958-row stock snapshot or the 1,693,472 clean corpus rows; one stereogenic
-  cumulene in stock and seven in the corpus, all already stripped of
+  cumulene in stock and seventy in the corpus, all already stripped of
   configuration at ingest. The false-refutation measurement was repeated on the
   same 5,000 rows and is unchanged, with **0 admission errors**. The policy
   version still does not move, for the reason it did not move before. The ruleset
   moves to **0.12.0**.
+- **The cumulene end test reads any end holding two substituents, not only
+  carbon.** It shipped carbon-only with a keteniminium recorded as a residual
+  gap; closing it turned on counting lone pairs instead of elements, which is
+  arithmetic from the periodic table rather than a table of cases. A
+  keteniminium nitrogen holds two substituents and no lone pair, so it is an
+  allene end and a stated configuration on one is now refused.
+
+  A lone pair at an end is excluded, and deliberately. The pair marks a position
+  that inverts, so a ketenimine or carbodiimide nitrogen interconverts its two
+  readings the way a tertiary amine does - which is why the toolkit flattens that
+  nitrogen and why this engine accepts it. Carbodiimides are the reason this had
+  to be decided rather than fallen into: DCC and DIC are ordinary coupling
+  reagents, 14 sit in the stock snapshot and 13,326 corpus rows carry one, so
+  flagging them would be a claim about 13,326 reactions. Phosphorus is the case
+  the inversion argument does not cover - a phosphine is configurationally stable
+  at room temperature - so a phosphaallene's axis is still not read here, which is
+  recorded rather than guessed at.
+
+  Interior atoms stay carbon. The axis needs two orthogonal pi systems on the
+  interior atom, certain for an sp carbon and not for a charged heteroatom: a
+  2-azaallenium flanked by amino donors is delocalised and may be planar. One
+  sits in the stock snapshot, `CN(C)C=[N+]=CN(C)C`, and widening the ends without
+  this restriction reported it as having an unspecified axial configuration.
+
+  Widening the ends also exposed a defect in marker attribution, found by
+  scanning the whole corpus rather than the 5,000-row sample:
+  `CC(=O)/C=C/C=C=C/C=C/C(=O)O` is a real corpus compound whose allene sits
+  between two stated alkenes, so both of the allene's ends are marked and neither
+  marker is the allene's. A marker now counts for a run only when the atom across
+  it carries no ordinary double bond to explain it. Every stated spelling is still
+  refused; the corpus compound is admitted and is now a fixture. The sampled
+  measurement reported 0 admission errors both before and after, so it was not
+  what caught this - a bound on 5,000 rows is evidence about the rules, not a
+  guarantee about admission.
+
+  Stock exposure is unchanged at one stereogenic cumulene; the corpus holds 70,
+  none of which the gate refuses. Re-measured at **0.13.0**: 0 deficit, 1
+  isolable, 0 errors.
 - **The names a consumer previously had to reach inside a layer module for**:
   `PROTECTING_GROUPS`, `XTB_PINNED_VERSION`, `MAX_FALSE_REFUTATION` and
   `digest`. Reaching past `__all__` bound a consumer to a layout that moves;

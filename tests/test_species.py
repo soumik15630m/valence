@@ -22,7 +22,7 @@ from valence.l0_perception.species import (
     species,
     stereo_relation,
 )
-from valence.l0_perception.written_stereo import stereogenic_cumulenes
+from valence.l0_perception.written_stereo import _lone_pairs, stereogenic_cumulenes
 
 FORMULA_CASES = [
     "CCO",
@@ -455,6 +455,8 @@ def test_the_policy_names_the_refusal():
 # reported unspecified.
 CUMULENE_CONFIGURATION = {
     "allene, markers at both ends": ("C/C=C=C/CCO", True),
+    "keteniminium, markers at both ends": ("CC/C(C)=C=[N+](/C)CC", True),
+    "keteniminium, configuration unstated": ("CCC(C)=C=[N+](C)CC", False),
     "allene, markers opposed": ("C/C=C=C\\CCO", True),
     "allene, tag on the interior atom": ("FC(Cl)=[C@]=C(Cl)F", True),
     "allene, explicit allene class": ("FC(Cl)=[C@AL1]=C(Cl)F", True),
@@ -465,6 +467,11 @@ CUMULENE_CONFIGURATION = {
     # One marker states nothing on its own. Here it belongs to the ordinary
     # double bond it sits beside, whose end is also the allene's.
     "marked alkene sharing an end with an allene": ("C/C=C/C=C=CC", False),
+    # Both of the allene's ends are marked and neither marker is the allene's:
+    # each belongs to the stated alkene across it. A real corpus row, and the
+    # case that caught the first version of this reading.
+    "allene between two stated alkenes": ("CC(=O)/C=C/C=C=C/C=C/C(=O)O", False),
+    "one end marked only": ("C/C=C=CCCO", False),
 }
 
 # Cumulated, and no configuration to lose: one end carries two of the same thing,
@@ -481,6 +488,24 @@ NOT_STEREOGENIC_CUMULENES = {
     # configuration, and nothing at all must not be compared with nothing.
     "a radical end": "CC=C=[CH]",
     "a carbene end": "CC=C=[C]",
+    # A lone pair at an end marks a position that inverts, and an interior
+    # heteroatom may not hold the two orthogonal pi systems the axis needs.
+    "a ketenimine": "CC=C=NC",
+    "a carbodiimide": "CC(C)N=C=NC(C)C",
+    "a 2-azaallenium": "CN(C)C=[N+]=CN(C)C",
+    "equal substituents on a keteniminium": "CCC(C)=C=[N+](C)C",
+    "one substituent and nothing else": "CC=C=[C+]C",
+}
+
+# One per condition an end has to meet, so dropping any one changes an answer.
+# Two substituents that differ is not enough on its own: the position left over
+# has to be a substituent too, not a lone pair or an unpaired electron. These
+# are kept apart from the set above because the sanitiser perceives a potential
+# centre at the heteroatom itself, so `unspecified_stereo` is true for its own
+# reasons and only the cumulene reading can be asserted.
+END_CONDITIONS = {
+    "two substituents beside a lone pair": "CC=C=S(C)CC",
+    "two substituents beside an unpaired electron": "CC=C=[P](C)CC",
 }
 
 # Written geometries the writer keeps but does not reduce to one key.
@@ -566,21 +591,109 @@ def test_the_parity_of_the_run_names_the_configuration():
     assert [(e["double_bonds"], e["configuration"]) for e in butatriene] == [(3, "cis/trans")]
 
 
-def test_a_heteroatom_axis_is_outside_this_check_and_is_pinned_as_such():
-    """A residual gap, asserted so it cannot read as a passing case.
+@pytest.mark.parametrize("label", sorted(END_CONDITIONS))
+def test_the_position_left_over_has_to_be_a_substituent(label):
+    """Two differing substituents do not make an axis on their own.
 
-    A keteniminium has the axis an allene has and loses its configuration the
-    same way: both spellings below give `CCC(C)=C=[N+](C)CC`. This check reads
-    carbon termini only, because a heteroatom end may carry a lone pair where a
-    carbon carries a substituent, and counting substituents is then the wrong
-    question. Widening it needs that question answered first, so for now a stated
-    keteniminium configuration is admitted and flattened. If the scope widens,
-    this test is what has to change.
+    A sulfur holding two of them also holds a lone pair and is pyramidal rather
+    than planar; a phosphorus holding two here holds an unpaired electron. Both
+    are admitted, and the cumulene reading finds no axis in either.
+    """
+    smiles = END_CONDITIONS[label]
+    assert identity(smiles).smiles
+    assert not stereogenic_cumulenes(smiles, Chem.MolFromSmiles(smiles))
+
+
+def test_lone_pairs_are_counted_from_the_charge_as_well_as_the_bonds():
+    """The arithmetic the end test rests on, pinned directly.
+
+    Dropping the charge term is what makes a keteniminium look like an amine, and
+    no molecule fixture separates the two: integer division hides a one-electron
+    error at nitrogen. Here it is visible, on a carbanion where the term is worth
+    a whole pair.
+    """
+    expected = {
+        "CC=C=CC": {"C": 0},
+        "CC=C=NC": {"N": 1},
+        "C=C=O": {"O": 2},
+        "CC=C=[N+](C)CC": {"N": 0},
+        "CC=C=[C-]C": {"C": 1},
+    }
+    for smiles, wanted in expected.items():
+        mol = Chem.MolFromSmiles(smiles)
+        for symbol, pairs in wanted.items():
+            ends = [
+                atom
+                for atom in mol.GetAtoms()
+                if atom.GetSymbol() == symbol and atom.GetDegree() <= 3
+            ]
+            assert any(_lone_pairs(atom) == pairs for atom in ends), (smiles, symbol, pairs)
+
+
+def test_a_keteniminium_end_is_an_allene_end():
+    """The end test counts substituents and lone pairs, not elements.
+
+    A keteniminium nitrogen holds two substituents and no lone pair, which is an
+    allene end in every way that matters here, and the toolkit drops its
+    configuration the same way: both spellings below give
+    `CCC(C)=C=[N+](C)CC`. Reading carbon only would have admitted the stated
+    spelling and flattened it.
     """
     left, right = "CC/C(C)=C=[N+](/C)CC", "CC/C(C)=C=[N+](\\C)CC"
     assert Chem.MolToSmiles(Chem.MolFromSmiles(left)) == Chem.MolToSmiles(Chem.MolFromSmiles(right))
-    assert not stereogenic_cumulenes(left, Chem.MolFromSmiles(left))
-    assert identity(left).smiles == identity(right).smiles
+    for stated in (left, right):
+        with pytest.raises(ChemistryError) as caught:
+            identity(stated)
+        assert caught.value.reason == "unrepresentable_stereo"
+    unstated = identity("CCC(C)=C=[N+](C)CC")
+    assert unstated.unspecified_stereo
+    # Two of the same thing on the nitrogen is no axis, as on a carbon.
+    assert not identity("CCC(C)=C=[N+](C)C").unspecified_stereo
+
+
+def test_an_inverting_end_is_left_alone_and_the_limit_is_pinned():
+    """Why a lone pair at an end is excluded, and what that still misses.
+
+    A lone pair marks a position that inverts, so a ketenimine or carbodiimide
+    nitrogen interconverts its two readings the way a tertiary amine does - which
+    is why the toolkit flattens that nitrogen and why this engine accepts it.
+    Carbodiimides are the reason this matters in practice: DCC and DIC are
+    ordinary coupling reagents and 13,326 corpus rows carry one, so flagging them
+    would be a claim about 13,326 reactions rather than a refinement.
+
+    Phosphorus is the case this reasoning does not cover. A phosphine is
+    configurationally stable at room temperature - which is why `C[P@](CC)CCC` is
+    preserved and admitted - so a phosphaallene's axis is real and this check
+    does not read it. The molecule is still reported as carrying an unspecified
+    configuration, but by the sanitiser perceiving a potential centre at the
+    phosphorus itself rather than by anything knowing about the axis, so the
+    axial configuration as such is what remains uncarried.
+    """
+    for inverting in ("CC=C=NC", "CC(C)N=C=NC(C)C", "C1CCC(CC1)N=C=NC1CCCCC1"):
+        read = identity(inverting)
+        assert read.smiles
+        assert not read.unspecified_stereo
+    phosphaallene = "CC=C=PC"
+    assert not stereogenic_cumulenes(phosphaallene, Chem.MolFromSmiles(phosphaallene))
+    assert identity(phosphaallene).unspecified_stereo
+    centres = Chem.FindPotentialStereo(Chem.MolFromSmiles(phosphaallene))
+    assert [centre.centeredOn for centre in centres] == [3]
+
+
+def test_an_interior_heteroatom_is_left_alone_and_the_limit_is_pinned():
+    """The axis comes from two orthogonal pi systems on the interior atom.
+
+    That is certain for an sp carbon. A 2-azaallenium flanked by amino donors is
+    delocalised and may well be planar, so calling it an axis would report an
+    unspecified configuration for a species that has none. One such entry sits in
+    the pinned stock snapshot, `CN(C)C=[N+]=CN(C)C`, which is why this is decided
+    rather than left to whichever answer fell out.
+    """
+    azaallenium = "CN(C)C=[N+]=CN(C)C"
+    assert not stereogenic_cumulenes(azaallenium, Chem.MolFromSmiles(azaallenium))
+    assert not identity(azaallenium).unspecified_stereo
+    # The same nitrogen at an end, where the axis is not in doubt, is read.
+    assert identity("CCC(C)=C=[N+](C)CC").unspecified_stereo
 
 
 def test_the_toolkit_discards_a_cumulene_configuration_at_every_size():

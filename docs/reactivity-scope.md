@@ -390,9 +390,9 @@ Deciding which runs are stereogenic uses canonical rank, not element symbol: an
 allene between a methyl and an ethyl is chiral and both ends are carbon.
 Isocyanates, isothiocyanates, ketene, carbon dioxide and tetramethylallene are
 all cumulated and none of them has a configuration to lose, so all are admitted -
-the corpus holds 47,998 rows containing a cumulated run and only 7 of them are
-stereogenic, and refusing the class wholesale would have been a refusal of
-isocyanate chemistry.
+the corpus holds 128,955 rows containing a cumulated run or a charged
+double-bonded nitrogen and only 70 of them are stereogenic, and refusing the
+class wholesale would have been a refusal of isocyanate chemistry.
 
 ### Metal coordination geometry: kept, but not a key
 
@@ -428,8 +428,8 @@ Neither class is live in the pinned artifacts. The stock snapshot holds 255,958
 rows with no `@SP`, `@TB` or `@OH` and exactly one stereogenic cumulene
 (`CC=C=CCCO`, stored without its configuration, which is why the unspecified flag
 matters more here than the refusal). The corpus holds 1,693,472 clean rows with
-no geometry tags, 10 transition-metal rows in total, and 7 stereogenic cumulenes,
-all of them already stripped of configuration by identity-v1 ingest. The
+no geometry tags, 10 transition-metal rows in total, and 70 stereogenic
+cumulenes, all of them already stripped of configuration by identity-v1 ingest. The
 false-refutation measurement was repeated at ruleset 0.12.0 on the same 5,000
 rows and came back unchanged - 0 deficit, 1 isolable, and **0 admission errors**,
 which is the number that would have moved had these refusals been eating ordinary
@@ -440,3 +440,87 @@ the reason it did not move before: `preserve` always said stereo is preserved,
 every input still admitted canonicalises to the string it did before, and the
 admitted set narrows to what `valence-identity-v1` already claimed it was. The
 digest moves, which is the signal.
+
+## Widening the cumulene end test past carbon, 2026-12-23
+
+The cumulene refusal shipped reading carbon ends only, with a keteniminium
+recorded as a residual gap: `CC/C(C)=C=[N+](/C)CC` and its partner both give
+`CCC(C)=C=[N+](C)CC`, so a stated configuration was admitted and flattened. The
+owner's decision was to close it.
+
+### What decides whether an end holds a configuration
+
+Not the element. Counting lone pairs, which is arithmetic from the periodic
+table rather than a table of cases, separates the ends cleanly:
+
+| end | substituents | lone pairs | holds a configuration |
+| --- | --- | --- | --- |
+| allene carbon | 2 | 0 | yes, if the two differ |
+| keteniminium nitrogen | 2 | 0 | yes, if the two differ |
+| ketenimine, carbodiimide nitrogen | 1 | 1 | excluded, see below |
+| phosphaallene phosphorus | 1 | 1 | excluded, see below |
+| ketene, isocyanate oxygen | 0 | 2 | no: two lone pairs fill the plane |
+| carbene or radical carbon | fewer | - | no |
+
+A keteniminium nitrogen is an allene end in every way that matters here, so the
+test is now two substituents and no lone pair, whatever the atom is.
+
+### Why a lone pair is excluded, and what that costs
+
+A lone pair marks a position that inverts. A ketenimine or carbodiimide nitrogen
+interconverts its two readings the way a tertiary amine does, which is why the
+toolkit flattens that nitrogen and why this engine accepts it - the same
+reasoning, applied to the same atom, in a different arrangement.
+
+This is where the decision had to be deliberate rather than convenient.
+Carbodiimides are not exotic: DCC and DIC are ordinary coupling reagents, 14 of
+them sit in the stock snapshot, and **13,326 corpus rows carry one**. Reporting
+every one of those as having an unspecified configuration would be a claim about
+13,326 reactions, not a refinement of a check.
+
+Phosphorus is the case the inversion argument does not cover. A phosphine is
+configurationally stable at room temperature, which is why `C[P@](CC)CCC` is
+preserved and admitted, so a phosphaallene's axis is real and this check does not
+read it. The molecule is still reported as carrying an unspecified
+configuration, but because the sanitiser perceives a potential centre at the
+phosphorus itself, not because anything knows about the axis. Closing that
+properly is outstanding and recorded rather than guessed at.
+
+### Interior atoms stay carbon
+
+The axis comes from two orthogonal pi systems on the interior atom. That is
+certain for an sp carbon and not for a charged heteroatom: a 2-azaallenium
+flanked by amino donors is delocalised and may well be planar. The stock snapshot
+holds one, `CN(C)C=[N+]=CN(C)C`, so this is not hypothetical - widening ends
+without restricting interiors reported it as having an unspecified axial
+configuration, which is a geometry claim perception here cannot support. Interior
+atoms are therefore carbon, and that limit is pinned by a test.
+
+### A false refusal the sample missed
+
+Widening the ends exposed a defect in how direction markers were attributed, and
+the full corpus found it where the 5,000-row measurement did not:
+`CC(=O)/C=C/C=C=C/C=C/C(=O)O` is a real corpus compound whose allene sits between
+two stated alkenes. Both of the allene's ends carry a marker and neither marker
+is the allene's - each belongs to the alkene across it - so the first reading
+refused a molecule nobody had described a configuration for.
+
+A directed single bond is a reference for whichever double bonds it touches, and
+one bond can serve two. A marker now counts for a run only when the atom across
+it carries no ordinary double bond of its own to explain it. That keeps every
+stated spelling refused and admits the corpus compound, which is now a fixture.
+
+Worth recording for its own sake: a measurement on 5,000 sampled rows reported 0
+admission errors both before and after, and the one false refusal in the corpus
+was never in the sample. The sampled bound is evidence about the rules, not a
+guarantee about admission, and the two should not be read as the same thing.
+
+### Exposure, re-measured
+
+The stock snapshot holds the same single stereogenic cumulene it held before,
+`CC=C=CCCO`: widening the end test adds nothing there. The corpus holds 70 rows
+with a stereogenic cumulene out of 128,955 carrying a cumulated run or a charged
+double-bonded nitrogen, and after the marker fix the gate refuses none of them.
+The false-refutation measurement was repeated at ruleset 0.13.0 and is unchanged
+at 0 deficit, 1 isolable, 0 errors. The ruleset moves to 0.13.0; the identity
+policy version still does not, and the digest still does.

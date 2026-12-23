@@ -83,11 +83,19 @@ def _cumulene_runs(mol: Chem.Mol) -> list[tuple[list[int], tuple[int, int]]]:
     An interior atom carries two double bonds and no other bond. Runs are found
     rather than single centres because butatriene has two interior atoms and one
     configuration between them.
+
+    Interior carbon only. What creates the axis is two orthogonal pi systems on
+    the interior atom, which is certain for an sp carbon and not for a charged
+    heteroatom: a 2-azaallenium flanked by amino donors is delocalised, and
+    whether the axis survives that is not something perception can settle here.
+    Treating it as an axis would claim an unspecified configuration for a species
+    that may well be planar, so those runs are left alone and recorded.
     """
     unvisited = {
         atom.GetIdx()
         for atom in mol.GetAtoms()
-        if atom.GetDegree() == 2
+        if atom.GetAtomicNum() == 6
+        and atom.GetDegree() == 2
         and sum(bond.GetBondType() == Chem.BondType.DOUBLE for bond in atom.GetBonds()) == 2
     }
     runs: list[tuple[list[int], tuple[int, int]]] = []
@@ -113,18 +121,42 @@ def _cumulene_runs(mol: Chem.Mol) -> list[tuple[list[int], tuple[int, int]]]:
     return runs
 
 
-def _unequally_substituted(mol: Chem.Mol, end: int, run: list[int], ranks: list[int]) -> bool:
-    """Whether a run's end carries two substituents that are not the same.
+def _lone_pairs(atom: Chem.Atom) -> int:
+    """Non-bonding pairs on a cumulene end.
 
-    Canonical rank rather than element symbol, because methyl and ethyl are both
-    carbon and an allene between them is still chiral. A hydrogen is never
-    equivalent to a heavy substituent, and two of them are always equivalent.
+    A lone pair takes a position in the end's plane that a substituent would
+    otherwise hold, so counting them is what decides how many substituents define
+    the configuration. Doing it by arithmetic rather than by element keeps a
+    charged end right: a keteniminium nitrogen has none and an amine nitrogen
+    has one.
+    """
+    outer = Chem.GetPeriodicTable().GetNOuterElecs(atom.GetAtomicNum())
+    nonbonding = outer - atom.GetTotalValence() - atom.GetFormalCharge()
+    return max(nonbonding, 0) // 2
 
-    The count has to be exactly two. A carbene or radical end carries fewer, and
-    one substituent defines no configuration however it compares with nothing.
+
+def _end_is_differentiated(mol: Chem.Mol, end: int, run: list[int], ranks: list[int]) -> bool:
+    """Whether a run's end holds two substituents that are not the same.
+
+    Two substituents and no lone pair, whatever the element. A keteniminium
+    nitrogen holds two and is an allene end in every way that matters here; a
+    carbon holding two is the ordinary case.
+
+    A lone pair at the end is excluded, and that is a chemical judgement rather
+    than a convenience. The pair marks a position that inverts, so a ketenimine
+    or carbodiimide nitrogen interconverts its two readings the way a tertiary
+    amine does - which is why the toolkit flattens that nitrogen and why this
+    engine accepts it. Where the inverting atom is one that does not invert at
+    room temperature the configuration is real and this check still misses it;
+    phosphorus is that case and it is recorded rather than guessed at.
+
+    An unpaired electron is neither a substituent nor a lone pair, so a carbene
+    or radical end has no configuration for an identity to carry. Equivalence is
+    by canonical rank, not element symbol: methyl and ethyl are both carbon and
+    an allene between them is still chiral.
     """
     atom = mol.GetAtomWithIdx(end)
-    if atom.GetSymbol() != "C":
+    if atom.GetNumRadicalElectrons() or _lone_pairs(atom):
         return False
     substituents = [n.GetIdx() for n in atom.GetNeighbors() if n.GetIdx() not in run]
     hydrogens = atom.GetTotalNumHs()
@@ -135,21 +167,44 @@ def _unequally_substituted(mol: Chem.Mol, end: int, run: list[int], ranks: list[
     return ranks[substituents[0]] != ranks[substituents[1]]
 
 
+def _marks_this_run(mol: Chem.Mol, end: int) -> bool:
+    """Whether a direction marker at this end can only be about this run.
+
+    A directed single bond is a reference for whichever double bonds it touches,
+    and one bond can serve two. Where the atom across it carries an ordinary
+    double bond of its own, that bond explains the marker and this one cannot be
+    read from it.
+
+    `CC(=O)/C=C/C=C=C/C=C/C(=O)O` is the case that fixes this: a real corpus
+    compound whose allene sits between two stated alkenes, so both of the
+    allene's ends are marked and neither marker is about the allene. Counting
+    them would refuse a molecule nobody described.
+    """
+    atom = mol.GetAtomWithIdx(end)
+    for bond in atom.GetBonds():
+        if bond.GetBondDir() not in _DIRECTED:
+            continue
+        # The atom across a directed bond is always a substituent and never the
+        # run, so a double bond found here is never one of the run's own.
+        across = bond.GetOtherAtom(atom)
+        if any(other.GetBondType() == Chem.BondType.DOUBLE for other in across.GetBonds()):
+            continue
+        return True
+    return False
+
+
 def _states_configuration(mol: Chem.Mol, run: list[int], ends: tuple[int, int]) -> bool:
     """Whether the spelling stated this run's configuration.
 
     A tag on an interior atom names the run outright. Direction markers need one
-    at each end: a lone marker states nothing on its own, and on a bond an end
-    shares with an ordinary double bond it belongs to that bond instead.
+    at each end that is about this run: a lone marker states nothing on its own,
+    and a marker a neighbouring double bond already accounts for is that bond's.
     """
     if any(
         mol.GetAtomWithIdx(index).GetChiralTag() != Chem.ChiralType.CHI_UNSPECIFIED for index in run
     ):
         return True
-    return all(
-        any(bond.GetBondDir() in _DIRECTED for bond in mol.GetAtomWithIdx(end).GetBonds())
-        for end in ends
-    )
+    return all(_marks_this_run(mol, end) for end in ends)
 
 
 def stereogenic_cumulenes(smiles: str, mol: Chem.Mol) -> list[dict[str, Any]]:
@@ -172,7 +227,7 @@ def stereogenic_cumulenes(smiles: str, mol: Chem.Mol) -> list[dict[str, Any]]:
     stereogenic = [
         (run, ends)
         for run, ends in runs
-        if all(_unequally_substituted(mol, end, run, ranks) for end in ends)
+        if all(_end_is_differentiated(mol, end, run, ranks) for end in ends)
     ]
     if not stereogenic:
         return []
