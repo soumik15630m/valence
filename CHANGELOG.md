@@ -119,6 +119,56 @@ breaking change for anyone who stored a verdict.
   finding could never fire for a caller that canonicalised first, which is what
   ChemLab does. The rule is back to three encoded findings and the ruleset moves
   to **0.11.0**.
+- **Two more such configurations, found by probing for the same shape.** Pairs of
+  SMILES denoting different substances were fed through `identity` to see which
+  came back as one key, and single molecules were renumbered to see whether the
+  key follows the spelling. Both results are refused; they fail differently and
+  the reasons are kept apart.
+
+  A **cumulated run of double bonds** loses its configuration at every length and
+  from every spelling - directional markers, `@`/`@@` on an interior atom, and
+  the explicit `@AL` allene class alike, under legacy and non-legacy perception
+  both. An even number of double bonds makes that configuration axial and the
+  readings enantiomers, an odd number makes it cis/trans and they are
+  diastereomers; either way both are isolable, so unlike a small ring there is no
+  threshold below which one reading is excluded, and a stated configuration is
+  always refused with reason `unrepresentable_stereo`.
+
+  `FindPotentialStereo` reports no centre on a cumulene at all, so both stereo
+  flags read false and the engine asserted that an allene has no stereochemistry.
+  `identity` now reports an unstated stereogenic cumulene as
+  `unspecified_stereo`, which is the half of the fix that makes the refusal
+  coherent: stated is refused, unstated is admitted and flagged, and nothing
+  claims there is nothing there. Which runs are stereogenic is decided by
+  canonical rank rather than element symbol, since an allene between a methyl and
+  an ethyl is chiral. Isocyanates, isothiocyanates, ketene, carbon dioxide and
+  tetramethylallene have no configuration to lose and are all admitted.
+
+  A written **square planar, trigonal bipyramidal or octahedral geometry** fails
+  the other way: `@SP`, `@TB` and `@OH` survive the round trip, so nothing looks
+  lost, but the permutation index follows the input's atom order. One parsed
+  octahedral complex, renumbered, gives twenty-one canonical strings; trigonal
+  bipyramidal gives eight and square planar two, while tetrahedral carbon and
+  sulfoxide sulfur give one. Each of the twenty-one is its own fixed point, so
+  `not_a_fixed_point` cannot catch it - that guard compares a spelling with its
+  own round trip, never with the other spellings of the same substance. Refused
+  with reason `noncanonical_stereo`, kept separate from `unrepresentable_stereo`
+  because having no canonical form and having too many are different failures.
+
+  The cost is stated rather than hidden: cisplatin and transplatin can no longer
+  be told apart by this engine. `N[Pt](N)(Cl)Cl` is still admitted - the element
+  is not the problem - but it is one key for two drugs. A new
+  `IDENTITY_POLICY["outside_scope"]` records that alongside atropisomerism,
+  planar chirality, spin state and explicitly unknown stereo: things SMILES
+  cannot state, where absence is not a claim of absence.
+
+  Neither class is live in the pinned artifacts. No `@SP`, `@TB` or `@OH` in the
+  255,958-row stock snapshot or the 1,693,472 clean corpus rows; one stereogenic
+  cumulene in stock and seven in the corpus, all already stripped of
+  configuration at ingest. The false-refutation measurement was repeated on the
+  same 5,000 rows and is unchanged, with **0 admission errors**. The policy
+  version still does not move, for the reason it did not move before. The ruleset
+  moves to **0.12.0**.
 - **The names a consumer previously had to reach inside a layer module for**:
   `PROTECTING_GROUPS`, `XTB_PINNED_VERSION`, `MAX_FALSE_REFUTATION` and
   `digest`. Reaching past `__all__` bound a consumer to a layout that moves;

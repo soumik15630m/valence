@@ -19,7 +19,11 @@ from rdkit.Chem.rdEnumerateStereoisomers import (
     StereoisomerEnumerator,
 )
 
-from valence.l0_perception.written_stereo import unrepresentable_trans_rings
+from valence.l0_perception.written_stereo import (
+    noncanonical_geometries,
+    stereogenic_cumulenes,
+    unrepresentable_trans_rings,
+)
 from valence.verdict import digest
 
 RDLogger.DisableLog("rdApp.*")
@@ -43,20 +47,29 @@ CONVENTIONS_DIGEST = digest(CONVENTIONS)
 #: because a consumer keys stored artifacts on these strings: a change here
 #: invalidates every key that was derived under the old policy, and that has to
 #: be visible as a version rather than inferred from behaviour.
-#: The version does not move for the trans-ring refusal, and the reason is that
-#: no identity changed. `preserve` has always said stereo is preserved; silently
-#: canonicalising a trans ring bond away broke that promise, and refusing is how
-#: the stated contract is kept rather than a new contract. Every input still
-#: admitted canonicalises to exactly the string it did before, so no stored key
-#: is stale - the admitted set narrows to what v1 always claimed it was. The
-#: digest does move, which is the signal a consumer binds to.
+#: The version does not move for the unrepresentable-stereo refusals, and the
+#: reason is that no identity changed. `preserve` has always said stereo is
+#: preserved; silently canonicalising a trans ring bond or a cumulene
+#: configuration away broke that promise, and refusing is how the stated
+#: contract is kept rather than a new contract. Every input still admitted
+#: canonicalises to exactly the string it did before, so no stored key is stale
+#: - the admitted set narrows to what v1 always claimed it was. The digest does
+#: move, which is the signal a consumer binds to.
 IDENTITY_POLICY: dict[str, Any] = {
     "version": "valence-identity-v1",
     "map_numbers": "removed; labelling, not substance",
     "refuses": (
         "query atoms, wildcard atoms, enhanced stereo groups, CXSMILES, "
-        "unrepresentable_stereo: a double bond written trans in a ring the "
-        "canonical form cannot carry one in"
+        "unrepresentable_stereo: a configuration the canonical form drops, being "
+        "a double bond written trans in a ring too small to hold one or a stated "
+        "cumulene configuration, "
+        "noncanonical_stereo: a written square planar, trigonal bipyramidal or "
+        "octahedral geometry, kept but not reduced to one key per substance"
+    ),
+    "outside_scope": (
+        "atropisomerism, planar chirality, metal coordination geometry, spin "
+        "state and explicitly unknown stereo: SMILES cannot state them, so an "
+        "identity cannot carry them and absence is not a claim they are absent"
     ),
     "stereo": "as the sanitiser assigns it; perception never reorders the output",
     "idempotent": "canonical output must be its own fixed point",
@@ -142,6 +155,19 @@ def _mol(smiles: str) -> Chem.Mol:
         raise ChemistryError(
             f"Enhanced stereo and CXSMILES are outside identity: {smiles!r}", "outside_identity"
         )
+    # A written metal geometry is kept but not made canonical: the permutation
+    # index follows the input's atom order, so one octahedral complex has
+    # twenty-one identities and each is its own fixed point. An identity that is
+    # not a function of the substance is worse than an absent one, because stock
+    # matching and deduplication compare these strings and would silently miss.
+    geometries = noncanonical_geometries(mol)
+    if geometries:
+        named = ", ".join(sorted({entry["geometry"] for entry in geometries}))
+        raise ChemistryError(
+            f"A {named} centre is written but not canonicalised, so one substance "
+            f"takes several identities: {smiles!r}",
+            "noncanonical_stereo",
+        )
     # Canonicalisation drops a ring double bond's configuration below an
     # eight-membered ring. Where the input wrote trans, the molecule that
     # survives is a different substance - an isolable one in place of one that
@@ -153,6 +179,16 @@ def _mol(smiles: str) -> Chem.Mol:
         raise ChemistryError(
             f"A double bond written trans in a ring of {rings} cannot be represented, "
             f"and is not an isolable substance: {smiles!r}",
+            "unrepresentable_stereo",
+        )
+    # The same loss along a cumulated run, at every size. Unlike a small ring
+    # neither reading is excluded by strain, so a stated configuration always
+    # names a substance the canonical form cannot distinguish from its partner.
+    stated = [entry for entry in stereogenic_cumulenes(smiles, mol) if entry["stated"]]
+    if stated:
+        kinds = ", ".join(sorted({entry["configuration"] for entry in stated}))
+        raise ChemistryError(
+            f"A cumulated double bond's {kinds} configuration cannot be represented: {smiles!r}",
             "unrepresentable_stereo",
         )
     return mol
@@ -197,7 +233,12 @@ def identity(smiles: str) -> Identity:
         formula=hill_formula(composition(canonical), charge),
         charge=charge,
         specified_stereo=any(str(centre.specified) == "Specified" for centre in found),
-        unspecified_stereo=any(str(centre.specified) == "Unspecified" for centre in found),
+        # FindPotentialStereo reports no centre on a cumulene, so without this
+        # an unstated allene reads as a molecule with no stereochemistry rather
+        # than one whose configuration nobody gave. Admission has already
+        # refused the stated spellings, so anything left here is unstated.
+        unspecified_stereo=any(str(centre.specified) == "Unspecified" for centre in found)
+        or bool(stereogenic_cumulenes(smiles, stripped)),
         was_mapped=was_mapped,
     )
 

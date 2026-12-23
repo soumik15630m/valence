@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import itertools
+
 import pytest
 from rdkit import Chem
 from rdkit.Chem import rdMolDescriptors
@@ -20,6 +22,7 @@ from valence.l0_perception.species import (
     species,
     stereo_relation,
 )
+from valence.l0_perception.written_stereo import stereogenic_cumulenes
 
 FORMULA_CASES = [
     "CCO",
@@ -284,7 +287,15 @@ def test_the_two_cycle_really_does_oscillate():
 
 def test_every_refusal_carries_a_reason_a_consumer_can_branch_on():
     reasons = {}
-    for case in ("((", "*CCO", "C[C@H](N)C(=O)O |o1:1|", TWO_CYCLE):
+    for case in (
+        "((",
+        "*CCO",
+        "C[C@H](N)C(=O)O |o1:1|",
+        TWO_CYCLE,
+        "C1C/C=C/CCC1",
+        "C/C=C=C/CCO",
+        "[Co@OH1](N)(N)(N)(N)(Cl)Cl",
+    ):
         with pytest.raises(ChemistryError) as caught:
             identity(case)
         reasons[case] = caught.value.reason
@@ -292,6 +303,12 @@ def test_every_refusal_carries_a_reason_a_consumer_can_branch_on():
     assert reasons["*CCO"] == "not_a_substance"
     assert reasons["C[C@H](N)C(=O)O |o1:1|"] == "outside_identity"
     assert reasons[TWO_CYCLE] == "not_a_fixed_point"
+    # Dropped and unstable are two different failures. One has no canonical form
+    # to give, the other has too many, and a consumer reporting why an input was
+    # refused cannot say either from the text of the message.
+    assert reasons["C1C/C=C/CCC1"] == "unrepresentable_stereo"
+    assert reasons["C/C=C=C/CCO"] == "unrepresentable_stereo"
+    assert reasons["[Co@OH1](N)(N)(N)(N)(Cl)Cl"] == "noncanonical_stereo"
 
 
 def test_identity_says_whether_the_input_carried_atom_map_numbers():
@@ -431,3 +448,225 @@ def test_the_toolkit_discards_the_configuration_admission_reads():
 
 def test_the_policy_names_the_refusal():
     assert "unrepresentable_stereo" in IDENTITY_POLICY["refuses"]
+
+
+# A cumulated run loses its configuration at every size, so unlike a ring there
+# is no spelling of it that survives. Stated is refused; unstated is admitted and
+# reported unspecified.
+CUMULENE_CONFIGURATION = {
+    "allene, markers at both ends": ("C/C=C=C/CCO", True),
+    "allene, markers opposed": ("C/C=C=C\\CCO", True),
+    "allene, tag on the interior atom": ("FC(Cl)=[C@]=C(Cl)F", True),
+    "allene, explicit allene class": ("FC(Cl)=[C@AL1]=C(Cl)F", True),
+    "butatriene, markers at both ends": ("F/C(Cl)=C=C=C(Cl)/F", True),
+    "allene, configuration unstated": ("CC=C=CCCO", False),
+    "allene, branched spelling, unstated": ("CC(=C=CC)", False),
+    "butatriene, configuration unstated": ("FC(Cl)=C=C=C(Cl)F", False),
+    # One marker states nothing on its own. Here it belongs to the ordinary
+    # double bond it sits beside, whose end is also the allene's.
+    "marked alkene sharing an end with an allene": ("C/C=C/C=C=CC", False),
+}
+
+# Cumulated, and no configuration to lose: one end carries two of the same thing,
+# or is not a carbon at all. Refusing these would reject isocyanates wholesale.
+NOT_STEREOGENIC_CUMULENES = {
+    "tetramethylallene": "CC(C)=C=C(C)C",
+    "one end unsubstituted": "CC=C=C",
+    "one end gem-dimethyl": "CC(C)=C=CC",
+    "isocyanate": "O=C=NCc1ccccc1",
+    "isothiocyanate": "c1ccc(N=C=S)cc1",
+    "ketene": "C=C=O",
+    "carbon dioxide": "O=C=O",
+    # Fewer than two substituents at an end: one substituent defines no
+    # configuration, and nothing at all must not be compared with nothing.
+    "a radical end": "CC=C=[CH]",
+    "a carbene end": "CC=C=[C]",
+}
+
+# Written geometries the writer keeps but does not reduce to one key.
+NONCANONICAL_GEOMETRY = {
+    "square planar": "[Pt@SP1](N)(N)(Cl)Cl",
+    "trigonal bipyramidal": "[P@TB1](F)(F)(F)(F)Cl",
+    "octahedral": "[Co@OH1](N)(N)(N)(N)(Cl)Cl",
+}
+
+# Centres whose tag the writer does canonicalise. These must not be swept up:
+# the refusal is about the permutation index moving, not about unusual elements.
+STABLE_CENTRES = {
+    "tetrahedral carbon": "C[C@H](N)C(=O)O",
+    "sulfoxide sulfur": "C[S@](=O)CC",
+    "phosphine phosphorus": "C[P@](CC)CCC",
+    "quaternary nitrogen": "CC[N@+](C)(CCC)CCCC",
+    "a metal with no geometry written": "N[Pt](N)(Cl)Cl",
+}
+
+
+@pytest.mark.parametrize("label", sorted(CUMULENE_CONFIGURATION))
+def test_a_stated_cumulene_configuration_is_refused(label):
+    smiles, refused = CUMULENE_CONFIGURATION[label]
+    if refused:
+        with pytest.raises(ChemistryError) as caught:
+            identity(smiles)
+        assert caught.value.reason == "unrepresentable_stereo"
+    else:
+        assert identity(smiles).smiles
+
+
+@pytest.mark.parametrize("label", sorted(NOT_STEREOGENIC_CUMULENES))
+def test_a_cumulene_with_nothing_to_state_is_admitted(label):
+    smiles = NOT_STEREOGENIC_CUMULENES[label]
+    read = identity(smiles)
+    assert read.smiles
+    # And is not reported as having a configuration nobody gave: a flag raised
+    # for every cumulene would say nothing about any of them.
+    assert not read.unspecified_stereo
+    assert not stereogenic_cumulenes(smiles, Chem.MolFromSmiles(smiles))
+
+
+def test_an_unstated_cumulene_is_unspecified_rather_than_absent():
+    """The companion to the refusal, and the reason it is coherent.
+
+    Refusing the stated spelling while reporting the unstated one as having no
+    stereochemistry would answer two ways about one molecule. FindPotentialStereo
+    reports no centre on a cumulene at all, so the flag has to come from here.
+    """
+    unstated = identity("CC=C=CCCO")
+    assert unstated.smiles == "CC=C=CCCO"
+    assert unstated.unspecified_stereo
+    assert not unstated.specified_stereo
+    # Not every cumulene: one with nothing to state must stay quiet, or the flag
+    # would mean nothing.
+    assert not identity("O=C=NCc1ccccc1").unspecified_stereo
+
+
+def test_both_sides_of_one_molecule_are_read_separately():
+    """An unstated allene beside a stated alkene is both at once."""
+    read = identity("C/C=C/C=C=CC")
+    assert read.specified_stereo
+    assert read.unspecified_stereo
+
+
+def test_substituent_equivalence_is_by_rank_not_by_element():
+    """Methyl and ethyl are both carbon, and the allene between them is chiral.
+
+    Comparing element symbols would call these ends identical and admit a stated
+    configuration that the canonical form drops.
+    """
+    with pytest.raises(ChemistryError) as caught:
+        identity("CC/C(C)=C=C(C)/CC")
+    assert caught.value.reason == "unrepresentable_stereo"
+    assert identity("CCC(C)=C=C(C)CC").unspecified_stereo
+
+
+def test_the_parity_of_the_run_names_the_configuration():
+    """An even count of double bonds twists the ends apart, an odd one does not."""
+    allene = stereogenic_cumulenes("CC=C=CCCO", Chem.MolFromSmiles("CC=C=CCCO"))
+    butatriene = stereogenic_cumulenes("FC(Cl)=C=C=C(Cl)F", Chem.MolFromSmiles("FC(Cl)=C=C=C(Cl)F"))
+    assert [(e["double_bonds"], e["configuration"]) for e in allene] == [(2, "axial")]
+    assert [(e["double_bonds"], e["configuration"]) for e in butatriene] == [(3, "cis/trans")]
+
+
+def test_a_heteroatom_axis_is_outside_this_check_and_is_pinned_as_such():
+    """A residual gap, asserted so it cannot read as a passing case.
+
+    A keteniminium has the axis an allene has and loses its configuration the
+    same way: both spellings below give `CCC(C)=C=[N+](C)CC`. This check reads
+    carbon termini only, because a heteroatom end may carry a lone pair where a
+    carbon carries a substituent, and counting substituents is then the wrong
+    question. Widening it needs that question answered first, so for now a stated
+    keteniminium configuration is admitted and flattened. If the scope widens,
+    this test is what has to change.
+    """
+    left, right = "CC/C(C)=C=[N+](/C)CC", "CC/C(C)=C=[N+](\\C)CC"
+    assert Chem.MolToSmiles(Chem.MolFromSmiles(left)) == Chem.MolToSmiles(Chem.MolFromSmiles(right))
+    assert not stereogenic_cumulenes(left, Chem.MolFromSmiles(left))
+    assert identity(left).smiles == identity(right).smiles
+
+
+def test_the_toolkit_discards_a_cumulene_configuration_at_every_size():
+    """Why the cumulene refusal has no size threshold, pinned against the toolkit.
+
+    The ring refusal applies below eight atoms because above it the toolkit keeps
+    the configuration. Here nothing is kept at any length, from either spelling,
+    so there is no size at which stating one is safe.
+    """
+    for stated, partner in (
+        ("F/C(Cl)=C=C(Cl)/F", "F/C(Cl)=C=C(Cl)\\F"),
+        ("F/C(Cl)=C=C=C(Cl)/F", "F/C(Cl)=C=C=C(Cl)\\F"),
+        ("FC(Cl)=[C@]=C(Cl)F", "FC(Cl)=[C@@]=C(Cl)F"),
+    ):
+        assert Chem.MolToSmiles(Chem.MolFromSmiles(stated)) == Chem.MolToSmiles(
+            Chem.MolFromSmiles(partner)
+        )
+
+
+@pytest.mark.parametrize("label", sorted(NONCANONICAL_GEOMETRY))
+def test_a_written_metal_geometry_is_refused(label):
+    with pytest.raises(ChemistryError) as caught:
+        identity(NONCANONICAL_GEOMETRY[label])
+    assert caught.value.reason == "noncanonical_stereo"
+    assert label in str(caught.value)
+
+
+@pytest.mark.parametrize("label", sorted(STABLE_CENTRES))
+def test_a_centre_the_writer_does_canonicalise_is_admitted(label):
+    assert identity(STABLE_CENTRES[label]).smiles
+
+
+@pytest.mark.parametrize("label", sorted(NONCANONICAL_GEOMETRY))
+def test_the_geometry_refusal_is_what_the_fixed_point_guard_cannot_catch(label):
+    """Why these are refused rather than trusted, pinned against the toolkit.
+
+    One parsed molecule, atoms renumbered, must give one canonical string. These
+    give several, and every one of them is its own fixed point - so
+    not_a_fixed_point sees nothing wrong with any of them, and the substance ends
+    up with as many identities as it has spellings. If a future version
+    canonicalises the permutation index, this fails and the refusal can go.
+    """
+    mol = Chem.MolFromSmiles(NONCANONICAL_GEOMETRY[label])
+    keys = set()
+    for order in itertools.islice(itertools.permutations(range(mol.GetNumAtoms())), 60):
+        keys.add(Chem.MolToSmiles(Chem.RenumberAtoms(mol, list(order))))
+    assert len(keys) > 1
+    for key in keys:
+        assert Chem.MolToSmiles(Chem.MolFromSmiles(key)) == key
+
+
+def test_a_stable_centre_really_is_stable_under_the_same_test():
+    """The control: the renumbering test is not simply failing for everything."""
+    mol = Chem.MolFromSmiles("C[C@H](N)C(=O)O")
+    keys = {
+        Chem.MolToSmiles(Chem.RenumberAtoms(mol, list(order)))
+        for order in itertools.islice(itertools.permutations(range(mol.GetNumAtoms())), 60)
+    }
+    assert keys == {"C[C@H](N)C(=O)O"}
+
+
+def test_the_new_refusals_reach_every_entry_point():
+    from valence import assess_mixture, assess_molecule, assess_reaction, without_stereo
+
+    for written, reason in (
+        ("C/C=C=C/CCO", "unrepresentable_stereo"),
+        ("[Co@OH1](N)(N)(N)(N)(Cl)Cl", "noncanonical_stereo"),
+    ):
+        for call in (
+            lambda w=written: assess_molecule(w),
+            lambda w=written: assess_reaction(w, ["CCO"]),
+            lambda w=written: assess_reaction("CCO", [w]),
+            lambda w=written: assess_mixture([w, "CCO"]),
+            lambda w=written: without_stereo(w),
+            lambda w=written: species(w),
+            lambda w=written: composition(w),
+        ):
+            with pytest.raises(ChemistryError) as caught:
+                call()
+            assert caught.value.reason == reason
+
+
+def test_the_policy_names_both_new_refusals():
+    assert "noncanonical_stereo" in IDENTITY_POLICY["refuses"]
+    assert "cumulene" in IDENTITY_POLICY["refuses"]
+    # What SMILES cannot state at all is recorded separately: absence there is
+    # not a claim, and a consumer keying on the policy needs to know which is
+    # which.
+    assert "atropisomerism" in IDENTITY_POLICY["outside_scope"]

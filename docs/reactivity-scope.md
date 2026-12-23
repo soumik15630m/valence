@@ -354,3 +354,89 @@ encoded findings. Admission runs on every species the engine sees, so the check
 is guarded by a string scan for the two characters that can state a
 configuration: 0.5 microseconds against identity's 876, and the parse behind it
 only runs for the few percent of inputs that carry a marker.
+
+## What else admission cannot represent, 2026-12-23
+
+The trans-ring case was found by argument. These two were found by probing for
+more of the same shape: pairs of SMILES that denote different substances, fed
+through `identity` to see which pairs come back as one key, and single molecules
+renumbered to see whether the key depends on the spelling. Both are recorded in
+the engine's own vocabulary now, and both are refused, but they fail in
+different ways and the distinction is worth keeping.
+
+### Cumulene configuration: dropped, like a small ring
+
+A cumulated run of double bonds loses its configuration at every length and from
+every spelling. `C/C=C=C/CCO` and `C/C=C=C\CCO` both become `CC=C=CCCO`;
+`FC(Cl)=[C@]=C(Cl)F` and its `@@` partner both become `FC(Cl)=C=C(F)Cl`; the
+explicit `@AL1`/`@AL2` allene class goes the same way, and
+`Chem.SetUseLegacyStereoPerception(False)` changes none of it. An even number of
+double bonds twists the ends out of plane, so the configuration is axial and the
+two readings are enantiomers; an odd number leaves them coplanar, so it is
+cis/trans and they are diastereomers. Either way they are separate isolable
+substances, which is the difference from a small ring: there is no strain
+argument that excludes one reading, so a stated configuration is always refused
+rather than only below a threshold.
+
+It was worse than the ring case in one respect. `FindPotentialStereo` reports no
+centre on a cumulene at all, so `specified_stereo` and `unspecified_stereo` both
+read false and the engine positively asserted that an allene has no
+stereochemistry. Refusing the stated spelling alone would have left that
+standing, so `identity` now reports an unstated stereogenic cumulene as
+unspecified. Stated is refused, unstated is admitted and flagged; nothing claims
+there is nothing there.
+
+Deciding which runs are stereogenic uses canonical rank, not element symbol: an
+allene between a methyl and an ethyl is chiral and both ends are carbon.
+Isocyanates, isothiocyanates, ketene, carbon dioxide and tetramethylallene are
+all cumulated and none of them has a configuration to lose, so all are admitted -
+the corpus holds 47,998 rows containing a cumulated run and only 7 of them are
+stereogenic, and refusing the class wholesale would have been a refusal of
+isocyanate chemistry.
+
+### Metal coordination geometry: kept, but not a key
+
+`@SP`, `@TB` and `@OH` survive the round trip, so nothing looks lost. What moves
+is the permutation index, which follows the input's atom order rather than the
+substance. Renumber the atoms of one parsed octahedral complex and the canonical
+output takes any of twenty-one forms; trigonal bipyramidal gives eight, square
+planar two, and tetrahedral carbon and sulfoxide sulfur give one, so this is not
+a general failure of the writer.
+
+Every one of the twenty-one is its own fixed point, which is why the existing
+`not_a_fixed_point` guard sees nothing wrong with any of them: it compares one
+spelling against its own round trip, never against the other spellings of the
+same substance. An identity that is not a function of the substance is worse than
+an absent one - stock matching, deduplication and route verification all compare
+these strings and would silently miss rather than fail - so these are refused
+with their own reason, `noncanonical_stereo`, kept distinct from
+`unrepresentable_stereo` because a consumer reporting why an input was declined
+cannot tell "no canonical form" from "too many" out of the message text.
+
+The cost of refusing is real and is stated rather than hidden: cisplatin and
+transplatin can no longer be distinguished by this engine. `N[Pt](N)(Cl)Cl` is
+still admitted, because the element is not the problem, but it is one key for two
+drugs. That is now recorded in `IDENTITY_POLICY["outside_scope"]` alongside
+atropisomerism, planar chirality, spin state and explicitly unknown stereo - the
+things SMILES cannot state, where absence is not a claim of absence. Writing a
+canonicaliser for permutation indices would be the alternative and it is a larger
+piece of work than this engine should carry; refusing is honest and reversible.
+
+### Exposure, measured before and not after
+
+Neither class is live in the pinned artifacts. The stock snapshot holds 255,958
+rows with no `@SP`, `@TB` or `@OH` and exactly one stereogenic cumulene
+(`CC=C=CCCO`, stored without its configuration, which is why the unspecified flag
+matters more here than the refusal). The corpus holds 1,693,472 clean rows with
+no geometry tags, 10 transition-metal rows in total, and 7 stereogenic cumulenes,
+all of them already stripped of configuration by identity-v1 ingest. The
+false-refutation measurement was repeated at ruleset 0.12.0 on the same 5,000
+rows and came back unchanged - 0 deficit, 1 isolable, and **0 admission errors**,
+which is the number that would have moved had these refusals been eating ordinary
+corpus rows.
+
+The ruleset moves to 0.12.0. The identity policy version still does not move, for
+the reason it did not move before: `preserve` always said stereo is preserved,
+every input still admitted canonicalises to the string it did before, and the
+admitted set narrows to what `valence-identity-v1` already claimed it was. The
+digest moves, which is the signal.
