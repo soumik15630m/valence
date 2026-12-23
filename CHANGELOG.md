@@ -93,6 +93,23 @@ breaking change for anyone who stored a verdict.
 - An architecture test enforcing that a layer imports only from layers below
   it, that `valence.verdict` depends on nothing, and that the public surface is
   exactly what is declared.
+- **A fourth encoded finding in `L2.structure.isolable`**: a double bond written
+  trans inside a ring of at most seven atoms. trans-Cyclooctene is isolable and
+  was resolved into enantiomers; trans-cycloheptene dimerises on warming, so the
+  threshold is the cycloalkyne threshold and rests on the same fact. It fires on
+  none of the 5,000 reported reactions, so the rule's measured bound is
+  unchanged at 1 refutation and a 95% upper bound of 0.00095.
+
+  Two limits ship with it, both tested rather than described. It reads the SMILES
+  as written, because RDKit discards a ring double bond's configuration below an
+  eight-membered ring - exactly the range where trans is not isolable - so
+  trans- and cis-cycloheptene otherwise arrive as one molecule. And it therefore
+  cannot reach a caller that canonicalises before assessing, which ChemLab does;
+  the reach today is a consumer that hands over what the model wrote. Closing
+  that is an identity-policy decision and is not taken here.
+
+  The ruleset moves to **0.10.0**: a claim that was `consistent` can now be
+  `refuted`, so a stored verdict can flip.
 - **The names a consumer previously had to reach inside a layer module for**:
   `PROTECTING_GROUPS`, `XTB_PINNED_VERSION`, `MAX_FALSE_REFUTATION` and
   `digest`. Reaching past `__all__` bound a consumer to a layout that moves;

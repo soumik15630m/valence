@@ -32,6 +32,11 @@ MAX_ANTI_BREDT_RING = 7
 #: Cyclooctyne is isolable and cycloheptyne is not.
 MAX_STRAINED_ALKYNE_RING = 7
 
+#: trans-Cyclooctene is isolable and was resolved into enantiomers; trans-
+#: cycloheptene is generated at low temperature and dimerises on warming. The
+#: threshold matches the alkyne one, and for the same reason.
+MAX_TRANS_CYCLOALKENE_RING = 7
+
 ISOLABLE_SCOPE = (
     "An isolable species under ordinary preparative conditions. A transient "
     "intermediate, a matrix-isolated species or one held by extreme steric "
@@ -125,11 +130,84 @@ def antiaromatic_cyclobutadienes(smiles: str) -> list[dict[str, Any]]:
     return found
 
 
+def _as_written(smiles: str) -> Chem.Mol | None:
+    """The molecule with the stereo it was written with, before sanitisation.
+
+    Sanitisation discards the configuration of a ring double bond once the ring
+    has fewer than eight atoms: `C1C/C=C/CCC1` and `C1C/C=C\\CCC1` both become
+    `C1=CCCCCC1`, so trans- and cis-cycloheptene arrive as the same molecule and
+    the same identity. That is exactly the size range where trans is not
+    isolable, so this finding reads the written input or it reads nothing.
+
+    The direction flags survive an unsanitised parse, and
+    `SetBondStereoFromDirections` interprets them whatever order the ring was
+    spelled in, which hand-reading the slashes does not.
+    """
+    mol = Chem.MolFromSmiles(smiles, sanitize=False)
+    if mol is None:
+        return None
+    mol.UpdatePropertyCache(strict=False)
+    Chem.FastFindRings(mol)
+    Chem.SetBondStereoFromDirections(mol)
+    return mol
+
+
+def _ring_path_is_trans(mol: Chem.Mol, bond: Chem.Bond, ring: tuple[int, ...]) -> bool | None:
+    """Whether the ring continuations sit on opposite sides of a double bond.
+
+    `GetStereo` is reported against `GetStereoAtoms`, which are whichever
+    neighbours carried a direction flag - the exocyclic substituent as readily as
+    the ring. Strain is a property of the ring path, so each reference atom that
+    is not the ring neighbour inverts the reading. Returns None when the input
+    claimed no configuration, which is not a claim that it is cis.
+    """
+    stereo = bond.GetStereo()
+    if stereo not in (Chem.BondStereo.STEREOTRANS, Chem.BondStereo.STEREOCIS):
+        return None
+    ends = (bond.GetBeginAtomIdx(), bond.GetEndAtomIdx())
+    flips = 0
+    for reference in bond.GetStereoAtoms():
+        neighbours = {n.GetIdx() for n in mol.GetAtomWithIdx(reference).GetNeighbors()}
+        owner = next((end for end in ends if end in neighbours), None)
+        if owner is None:
+            return None
+        adjacent = {n.GetIdx() for n in mol.GetAtomWithIdx(owner).GetNeighbors()}
+        in_ring = [index for index in ring if index not in ends and index in adjacent]
+        if reference not in in_ring:
+            flips += 1
+    return (stereo == Chem.BondStereo.STEREOTRANS) != (flips % 2 == 1)
+
+
+def trans_ring_alkenes(smiles: str) -> list[dict[str, Any]]:
+    """Double bonds written trans inside a ring too small to accommodate them."""
+    mol = _as_written(smiles)
+    if mol is None:
+        return []
+    rings = mol.GetRingInfo().AtomRings()
+    found: list[dict[str, Any]] = []
+    for bond in mol.GetBonds():
+        # An aromatic bond is typed AROMATIC and never DOUBLE on this parse, so
+        # there is nothing further to exclude.
+        if bond.GetBondType() != Chem.BondType.DOUBLE:
+            continue
+        ends = (bond.GetBeginAtomIdx(), bond.GetEndAtomIdx())
+        holding = [ring for ring in rings if ends[0] in ring and ends[1] in ring]
+        if not holding:
+            continue
+        smallest = min(holding, key=len)
+        if len(smallest) > MAX_TRANS_CYCLOALKENE_RING:
+            continue
+        if _ring_path_is_trans(mol, bond, smallest):
+            found.append({"atoms": sorted(ends), "ring_size": len(smallest)})
+    return found
+
+
 def structural_report(smiles: str) -> dict[str, Any]:
     return {
         "anti_bredt": anti_bredt_bridgeheads(smiles),
         "strained_ring_alkyne": strained_ring_alkynes(smiles),
         "antiaromatic_four_ring": antiaromatic_cyclobutadienes(smiles),
+        "trans_ring_alkene": trans_ring_alkenes(smiles),
     }
 
 
@@ -156,6 +234,15 @@ _FINDINGS: tuple[tuple[str, str, str, str], ...] = (
         "Antiaromaticity; Breslow, Acc. Chem. Res. 1973, 6, 393",
         "four-membered fully conjugated carbocycles",
     ),
+    (
+        "trans_ring_alkene",
+        "a double bond written trans inside a ring too small to accommodate it",
+        "Ring strain in trans-cycloalkenes; trans-cyclooctene is the smallest "
+        "isolable case, resolved by Cope, J. Am. Chem. Soc. 1953, 75, 3212",
+        f"rings of at most {MAX_TRANS_CYCLOALKENE_RING} atoms, and only where the "
+        "input states the configuration. An unspecified ring double bond makes no "
+        "claim and is outside it",
+    ),
 )
 
 STRUCTURE_SCOPE = {
@@ -168,11 +255,11 @@ STRUCTURE_SCOPE = {
     layer="L2",
     summary="A proposed species must be capable of existing as an isolable compound",
     scope=(
-        "Three encoded strain and antiaromaticity findings, each with a ring-size "
+        "Four encoded strain and antiaromaticity findings, each with a ring-size "
         f"guard. {ISOLABLE_SCOPE}. The encoded set is small, so absence of a "
         "finding says nothing"
     ),
-    citation="Bredt 1924; Breslow 1973; cycloalkyne ring strain",
+    citation="Bredt 1924; Breslow 1973; cycloalkyne and trans-cycloalkene ring strain",
     emits=("refutation", "consistency", "error"),
     subject="species",
 )
@@ -220,7 +307,7 @@ def check_isolable(product: str, precursors: Sequence[str], **_: Any) -> list[Ve
             kind="consistency",
             claim="No encoded strain or antiaromaticity finding applies",
             scope=(
-                "Three encoded findings only. The encoded set is small, so absence "
+                "Four encoded findings only. The encoded set is small, so absence "
                 "of a finding says nothing"
             ),
             data={"species_checked": 1 + len(precursors)},

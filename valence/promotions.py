@@ -56,15 +56,20 @@ from valence.ruleset import RULES, Rule, Ruleset
 #: a reader can check and re-measure.
 #: Inside the package, not beside it: an installed wheel must be able to decide
 #: whether a rule may refute decisively, so this is code's data, not a document.
+#: Re-measured on 2026-12-23 because `L2.structure.isolable` gained a fourth
+#: finding: a bound measured against three findings does not cover four, even
+#: when the counts come out the same. The December 9 run is kept beside it - it
+#: is the evidence for the promotion as it stood, and an artifact is not deleted
+#: because a newer one agrees with it.
 MEASUREMENT_FILE = (
-    pathlib.Path(__file__).resolve().parent / "evaluation" / "false-refutation-2026-12-09.json"
+    pathlib.Path(__file__).resolve().parent / "evaluation" / "false-refutation-2026-12-23.json"
 )
 
 #: The set both promotions rest on, named precisely enough to repeat.
 REFERENCE_SET = (
     "lowe-identity-v1-2026-10-31 reported reactions, every 331st clean row, "
     "first 5000; measured by ChemLab scripts/measure_valence_false_refutation.py "
-    "and recorded in valence/evaluation/false-refutation-2026-12-09.json"
+    "and recorded in valence/evaluation/false-refutation-2026-12-23.json"
 )
 
 #: The rules this engine claims a measured false-refutation rate for. Naming

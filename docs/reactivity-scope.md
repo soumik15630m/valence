@@ -309,3 +309,34 @@ feel. The recommendation remains not to.
 
 The ruleset moves to 0.9.0. No rule became refuting, so no stored verdict can
 flip to `refuted`.
+
+## trans-Cycloalkenes, and where the finding cannot reach
+
+`L2.structure.isolable` gains a fourth finding: a double bond written trans
+inside a ring of at most seven atoms. The threshold is the alkyne one and rests
+on the same fact, that trans-cyclooctene is isolable and was resolved into
+enantiomers while trans-cycloheptene dimerises on warming. On the 5,000-row
+reference set it fires on nothing, so the rule's bound is unchanged at 1
+refutation and a 95% upper bound of 0.00095.
+
+Two things about it are worth stating plainly rather than leaving in the code.
+
+The finding reads the SMILES as written, which no other finding does. RDKit
+discards the configuration of a ring double bond below an eight-membered ring:
+`C1C/C=C/CCC1` and `C1C/C=C\CCC1` both become `C1=CCCCCC1`, so trans- and
+cis-cycloheptene arrive as one molecule with one identity, and
+`specified_stereo` reads false for an input that specified it. That is precisely
+the range where trans is not isolable, so the configuration is read from the
+written input or it is not read at all.
+
+The consequence is that the finding cannot reach a caller that canonicalises
+first, and ChemLab canonicalises first - `reaction_input` passes every species
+through `stable_identity` before the engine sees it. So the rule refutes
+`assess_molecule("C1C/C=C/CCC1")` and does not refute the same species arriving
+as `C1=CCCCCC1`. The reach of the rule today is a library consumer that hands
+over what the model actually wrote.
+
+Closing that gap means deciding what identity should do with a configuration it
+cannot preserve: accept it as a different molecule, as now, or refuse the input.
+That is an identity-policy decision and it is not taken here. A test records the
+limitation so it cannot be mistaken for a passing case.
